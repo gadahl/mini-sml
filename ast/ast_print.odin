@@ -42,11 +42,11 @@ print_tree :: proc(n: Node, indent: int = 0) {
         case ^Label_Expr:
             fmt.printfln("%s%T: `%s`", spaces, e^, e.label)
         case ^List_Expr:
-            print_arr_node("List_Expr", e.elements, indent)
+            print_arr_node("List_Expr", e.elements[:], indent)
         case ^Tuple_Expr:
-            print_arr_node("Tuple_Expr", e.elements, indent)
+            print_arr_node("Tuple_Expr", e.elements[:], indent)
         case ^Record_Expr:
-            print_arr_node("Record_Expr", e.fields, indent)
+            print_arr_node("Record_Expr", e.fields[:], indent)
         case ^Let_Expr:
             fmt.printfln("%s%T: ", spaces, e^)
             print_arr_node("locals", e.locals.decls[:], indent+1)
@@ -108,7 +108,7 @@ print_tree :: proc(n: Node, indent: int = 0) {
         case ^Fn_Expr:
             print_arr_node("Fn_Expr: rules", e.match.rules[:], indent)
         case ^Seq_Expr:
-            print_arr_node("Seq_Expr", e.exprs, indent)
+            print_arr_node("Seq_Expr", e.exprs[:], indent)
         case:
             fmt.printfln("%s[undefined expr]", spaces)
         }
@@ -171,7 +171,11 @@ print_tree :: proc(n: Node, indent: int = 0) {
     case ^Name:
         fmt.printfln("%sName: `%s`, is_symbolic=%b", spaces, v.name, v.is_symbolic)
     case ^Expr_Field:
+        fmt.printfln("%sExpr_Field: `%s`, expr=", spaces, v.label)
+        print_tree(v.expr, indent+1)
     case ^Pattern_Field:
+        fmt.printfln("%sPattern_Field: `%s`, type=", spaces, v.label)
+        print_tree(v.pattern, indent+1)
     case ^Type_Field:
         fmt.printfln("%sType_Field: `%s`, type=", spaces, v.label)
         print_tree(v.type, indent+1)

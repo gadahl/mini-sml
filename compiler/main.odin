@@ -7,7 +7,22 @@ import "../ast"
 
 
 main :: proc() {
-    test_infix_parsing()
+    test_composite_parsing()
+}
+
+test_composite_parsing :: proc() {
+    script := `
+    val a = [];
+    val b = ();
+    val c = {};
+    val i = [1];
+    val j = (1);
+    val k = {n=1};
+    val x = ["p", "q"];
+    val y = ("q", "r");
+    val z = {u="r", v="s"}
+    `
+    test_script(&script)
 }
 
 test_infix_parsing :: proc() {

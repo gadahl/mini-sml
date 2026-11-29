@@ -5,6 +5,43 @@ import str "core:strings"
 import "../ast"
 
 
+parse_nodes_with_sep :: proc(
+        parser: ^Parser, 
+        $T: typeid, 
+        parse_t: proc(^Parser)->(^T, ^ParseErr), 
+        sep: string
+) -> (out: [dynamic]^T, out_err: ^ParseErr) {
+
+    parser_mark(parser)
+    defer { if out_err == nil { parser_pop(parser) } else { parser_rewind(parser) } }
+    
+    // T (sep T)*
+
+    first, err := parse_t(parser)
+    if err != nil do return nil, err
+
+    t_list := make([dynamic]^T)
+    append(&t_list, first)
+    
+    err = nil
+    for {
+        done := parse_keyword(parser, sep)
+        if done != nil do break
+
+        t: ^T
+        t, err = parse_t(parser)
+        if err != nil do break
+        append(&t_list, t)
+    }
+    if err != nil {
+        // TODO: delete stuff inside the list
+        delete(t_list)
+        return nil, err
+    }
+    
+    return t_list, nil
+}
+
 parse_expr :: proc(parser: ^Parser) -> (out: ^ast.Expr, out_err: ^ParseErr) {
     parser_mark(parser)
     defer { if out_err == nil { parser_pop(parser) } else { parser_rewind(parser) } }
@@ -198,19 +235,39 @@ parse_atomic_expr :: proc(parser: ^Parser) -> (out: ^ast.Expr, out_err: ^ParseEr
         return ast.new_literal_expr(lit, node^), nil
     }
     if err := parse_keyword(parser, "("); err == nil {
-        expr, expr_err := parse_expr(parser)
-        if expr_err != nil do return nil, expr_err
+
+        early_end_err := parse_keyword(parser, ")")
+        if early_end_err == nil {
+            return ast.new_tuple_expr(make([dynamic]^ast.Expr), ast.Node{}), nil
+        }
+
+        contents, contents_err := parse_nodes_with_sep(parser, ast.Expr, parse_expr, ",")
+        if contents_err != nil do return nil, contents_err
+
+        result: ^ast.Expr
+        if len(contents) == 1 {
+            result = contents[0]
+        }
+        else {
+            result = ast.new_tuple_expr(contents, contents[0].base_node)
+        }
 
         end_err := parse_keyword(parser, ")")
         if end_err != nil do return nil, end_err
 
-        return expr, nil
+        return result, nil
     }
     if err := parse_keyword(parser, "["); err == nil {
-        list, list_err := cast(^ast.List_Expr)nil, 
-                            new_temp_err(parser, "List parsing not yet implemented")
-                            // parse_list_contents(parser)
-        if list_err != nil do return nil, list_err
+
+        early_end_err := parse_keyword(parser, "]")
+        if early_end_err == nil {
+            return ast.new_list_expr(make([dynamic]^ast.Expr), ast.Node{}), nil
+        }
+
+        contents, contents_err := parse_nodes_with_sep(parser, ast.Expr, parse_expr, ",")
+        if contents_err != nil do return nil, contents_err
+
+        list := ast.new_list_expr(contents, contents[0].base_node)
 
         end_err := parse_keyword(parser, "]")
         if end_err != nil do return nil, end_err
@@ -218,10 +275,16 @@ parse_atomic_expr :: proc(parser: ^Parser) -> (out: ^ast.Expr, out_err: ^ParseEr
         return list, nil
     }
     if err := parse_keyword(parser, "{"); err == nil {
-        record, record_err := cast(^ast.Record_Expr)nil, 
-                            new_temp_err(parser, "Record parsing not yet implemented")
-                            // parse_record_contents(parser)
-        if record_err != nil do return nil, record_err
+
+        early_end_err := parse_keyword(parser, "}")
+        if early_end_err == nil {
+            return ast.new_record_expr(make([dynamic]^ast.Expr_Field), ast.Node{}), nil
+        }
+
+        contents, contents_err := parse_nodes_with_sep(parser, ast.Expr_Field, parse_expr_field, ",")
+        if contents_err != nil do return nil, contents_err
+
+        record := ast.new_record_expr(contents, contents[0].base_node)
 
         end_err := parse_keyword(parser, "}")
         if end_err != nil do return nil, end_err
@@ -253,4 +316,25 @@ parse_atomic_expr :: proc(parser: ^Parser) -> (out: ^ast.Expr, out_err: ^ParseEr
         return ast.new_let_expr(decls, expr), nil
     }
     return nil, new_temp_err(parser, fmt.tprintf("Expected atomic expression, but could not parse any"))
+}
+
+parse_expr_field :: proc(parser: ^Parser) -> (out: ^ast.Expr_Field, out_err: ^ParseErr) {
+    parser_mark(parser)
+    defer { if out_err == nil { parser_pop(parser) } else { parser_rewind(parser) } }
+    
+    // <alpha_ident> `=` EXPR
+
+    label, label_err := parse_ident(parser, false)
+    if label_err != nil do return nil, label_err
+
+    name := label.name
+    free(label)
+
+    eq_err := parse_keyword(parser, "=")
+    if eq_err != nil do return nil, eq_err
+    
+    expr, expr_err := parse_expr(parser)
+    if expr_err != nil do return nil, expr_err
+
+    return ast.new_expr_field(name, expr), nil
 }

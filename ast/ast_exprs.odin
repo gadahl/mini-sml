@@ -83,9 +83,9 @@ new_label_expr :: proc(name: string, base: Node) -> ^Label_Expr {
 
 List_Expr :: struct {
 	using base_expr: Expr,
-	elements: []^Expr,
+	elements: [dynamic]^Expr,
 }
-new_list_expr :: proc(elements: []^Expr, base: Node) -> ^List_Expr {
+new_list_expr :: proc(elements: [dynamic]^Expr, base: Node) -> ^List_Expr {
     list := new(List_Expr)
     list ^= List_Expr { elements=elements, base_node=base }
     connect(&list.base_expr, list)
@@ -94,9 +94,9 @@ new_list_expr :: proc(elements: []^Expr, base: Node) -> ^List_Expr {
 
 Tuple_Expr :: struct {
     using base_expr: Expr,
-    elements: []^Expr,
+    elements: [dynamic]^Expr,
 }
-new_tuple_expr :: proc(elements: []^Expr, base: Node) -> ^Tuple_Expr {
+new_tuple_expr :: proc(elements: [dynamic]^Expr, base: Node) -> ^Tuple_Expr {
     tuple := new(Tuple_Expr)
     tuple ^= Tuple_Expr { elements=elements, base_node=base }
     connect(&tuple.base_expr, tuple)
@@ -105,9 +105,9 @@ new_tuple_expr :: proc(elements: []^Expr, base: Node) -> ^Tuple_Expr {
 
 Record_Expr :: struct {
     using base_expr: Expr,
-    fields: []^Expr_Field,
+    fields: [dynamic]^Expr_Field,
 }
-new_record_expr :: proc(fields: []^Expr_Field, base: Node) -> ^Record_Expr {
+new_record_expr :: proc(fields: [dynamic]^Expr_Field, base: Node) -> ^Record_Expr {
     record := new(Record_Expr)
     record ^= Record_Expr { fields=fields, base_node=base }
     connect(&record.base_expr, record)
@@ -120,7 +120,7 @@ Expr_Field :: struct {
 }
 new_expr_field :: proc(label: string, expr: ^Expr) -> ^Expr_Field {
     field := new(Expr_Field)
-    field ^= Expr_Field { label=label, base_node=expr.base_node }
+    field ^= Expr_Field { label=label, expr=expr, base_node=expr.base_node }
     connect(&field.base_node, field)
     return field
 }
@@ -262,9 +262,9 @@ new_fn_expr :: proc(match: ^Match) -> ^Fn_Expr {
 
 Seq_Expr :: struct {
     using base_expr: Expr,
-    exprs: []^Expr,
+    exprs: [dynamic]^Expr,
 }
-new_seq_expr :: proc(exprs: []^Expr, base: Node) -> ^Seq_Expr {
+new_seq_expr :: proc(exprs: [dynamic]^Expr, base: Node) -> ^Seq_Expr {
     seq_expr := new(Seq_Expr)
     seq_expr ^= Seq_Expr { exprs=exprs, base_node=base }
     connect(&seq_expr.base_expr, seq_expr)
