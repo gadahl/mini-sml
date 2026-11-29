@@ -60,7 +60,10 @@ print_tree :: proc(n: Node, indent: int = 0) {
         case ^Infix_Chain_Expr:
             print_interleaved("Infix_Chain_Expr", e.exprs[:], e.operators[:], indent)
         case ^Infix_Expr:
-            fmt.printfln("%s%T: [display unimplemented]", spaces, e^)
+            fmt.printfln("%s%T: ", spaces, e^)
+            print_tree(e.left, indent+1)
+            fmt.printfln("%s  (%s)", spaces, e.operator)
+            print_tree(e.right, indent+1)
         case ^Typed_Expr:
             fmt.printfln("%s%T ", spaces, e^)
             fmt.printfln("%s  expr=", spaces)
@@ -111,7 +114,7 @@ print_tree :: proc(n: Node, indent: int = 0) {
         }
 
     case ^Pattern:
-        #partial switch p in v.pattern_variant {
+        switch p in v.pattern_variant {
         case ^Bad_Pattern:
             fmt.printfln("%s%T", spaces, p^)
         case ^Literal_Pattern:
@@ -124,8 +127,23 @@ print_tree :: proc(n: Node, indent: int = 0) {
             print_tree(p.pattern, indent+2)
             fmt.printfln("%s  type=", spaces)
             print_tree(p.type, indent+2)
+
+        case ^Wildcard_Pattern:
+            fmt.printfln("%s%T", spaces, p)
+        case ^List_Pattern:
+            fmt.printfln("%s%T: [display unimplemented]", spaces, p)
+        case ^Tuple_Pattern:
+            fmt.printfln("%s%T: [display unimplemented]", spaces, p)
+        case ^Record_Pattern:
+            fmt.printfln("%s%T: [display unimplemented]", spaces, p)
+        case ^Constructed_Pattern:
+            fmt.printfln("%s%T: [display unimplemented]", spaces, p)
+        case ^Infix_Pattern:
+            fmt.printfln("%s%T: [display unimplemented]", spaces, p)
+        case ^Layered_Pattern:
+            fmt.printfln("%s%T: [display unimplemented]", spaces, p)
         case:
-            fmt.printfln("%s%s", spaces, "[some pattern]")
+            fmt.printfln("%s%s", spaces, "[undefined pattern]")
         }
 
     case ^Type:

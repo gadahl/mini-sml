@@ -132,9 +132,11 @@ test_script :: proc(script: ^string) {
         return
     }
     
-    //ast.print_tree(tree.base_node)
+    ast.print_tree(tree.base_node)
 
-    ast.walk(&tree.base_node)
+    ast.walk_infix(&tree.base_node)
+
+    ast.print_tree(tree.base_node)
 }
 
 token_test_1 :: proc() {

@@ -1,77 +1,103 @@
 package ast
 
+import "base:runtime"
 import "core:fmt"
 
 
-AST_Walker :: struct {
-    frames: [dynamic]AST_Frame,
+Walker :: struct {
+    frames: [dynamic]Frame,
+    data: any
 }
-new_ast_walker :: proc() -> ^AST_Walker {
-    frames := make([dynamic]AST_Frame)
+new_walker :: proc(data: any) -> ^Walker {
+    frames := make([dynamic]Frame)
 
-    walker := new(AST_Walker)
-    walker ^= { frames }
+    walker := new(Walker)
+    walker ^= { frames, data }
     return walker;
 }
-free_ast_walker :: proc(walker: ^AST_Walker) {
+free_walker :: proc(walker: ^Walker) {
     for frame in walker.frames {
         delete_ast_frame(frame)
     }
     delete(walker.frames)
     free(walker)
 }
-walker_get_top_frame :: proc(walker: ^AST_Walker) -> ^AST_Frame {
+walker_get_top_frame :: proc(walker: ^Walker) -> ^Frame {
     return &walker.frames[len(walker.frames)-1]
 }
 
-AST_Frame :: struct {
+Frame :: struct {
     children: [dynamic]^Node,
     index: int,
 }
-make_ast_frame :: proc() -> AST_Frame {
-    return AST_Frame { 
+make_ast_frame :: proc() -> Frame {
+    return Frame { 
         children=make([dynamic]^Node),
         index=0,
     }
 }
-delete_ast_frame :: proc(frame: AST_Frame) {
+delete_ast_frame :: proc(frame: Frame) {
     delete(frame.children)
+}
+frame_get_curr_node :: proc(frame: ^Frame) -> ^Node {
+    return frame.children[frame.index]
 }
 
 
-walk :: proc(root: ^Node) {
+unwrap_data :: proc(walker: ^Walker, $T: typeid, loc: runtime.Source_Code_Location = #caller_location) -> ^T {
+    if walker.data.id != T {
+        panic(fmt.tprintf("expected `%v`, got `%v`", typeid_of(T), walker.data.id), loc)
+    }
+    return cast(^T)walker.data.data
+}
+
+
+Walker_Action :: proc(^Walker, ^Node)
+
+walk :: proc { walk_visit, walk_visit_and_exit }
+
+walk_visit :: proc(root: ^Node, data: any, on_visit: Walker_Action) {
+    walk_visit_and_exit(root, data, on_visit, proc(^Walker, ^Node){})
+}
+
+walk_visit_and_exit :: proc(root: ^Node, data: any, on_visit: Walker_Action, on_exit: Walker_Action) {
 
     root_frame := make_ast_frame()
     append(&root_frame.children, root)
     
-    walker := new_ast_walker()
-    defer free_ast_walker(walker)
+    walker := new_walker(data)
+    defer free_walker(walker)
     append(&walker.frames, root_frame)
 
-    for len(walker.frames) > 0 {
+    for {
 
         curr_frame := walker_get_top_frame(walker)
 
-        if curr_frame.index >= len(curr_frame.children) {
+        if curr_frame.index < len(curr_frame.children) {
+            // expand this node and go deeper
+            curr_node := frame_get_curr_node(curr_frame)
+            
+            //fmt.println("visit", curr_frame.index+1, "/", len(curr_frame.children))
+            on_visit(walker, curr_node)
+            
+            append(&walker.frames, make_ast_frame())
+            new_frame := walker_get_top_frame(walker)
+            
+            add_children(&new_frame.children, curr_node)
+        }
+        else {
             // no children left to traverse, finish up
             pop(&walker.frames)
             if len(walker.frames) == 0 do break
-
+            
             parent_frame := walker_get_top_frame(walker)
-            parent_frame.index += 1
-        }
-        else {
-            // expand this node and go deeper
-            curr_child := curr_frame.children[curr_frame.index]
 
-            // temp printing
-            print_tree(curr_child^)
-            fmt.println()
-    
-            append(&walker.frames, make_ast_frame())
-            new_frame := walker_get_top_frame(walker)
-    
-            add_children(&new_frame.children, curr_child)
+            curr_node := frame_get_curr_node(parent_frame)
+            
+            //fmt.println("exit", parent_frame.index+1, "/", len(parent_frame.children))
+            on_exit(walker, curr_node)
+
+            parent_frame.index += 1
         }
     }
 }
