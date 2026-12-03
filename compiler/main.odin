@@ -7,7 +7,7 @@ import "../ast"
 
 
 main :: proc() {
-    test_append_marks_function()
+    test_recursive_infix_parsing()
 }
 
 test_recursive_infix_parsing :: proc() {
@@ -159,23 +159,35 @@ test_type_parsing :: proc() {
 }
 
 test_script :: proc(script: ^string) {
+
+    fmt.println("--> Tokenizing input script...")
     tokens := lexer.tokenize(script)
     defer delete_tokens(tokens)
+    fmt.println()
 
     //display_tokens(tokens[:])
 
+    fmt.println("--> Parsing tokens into AST...")
     tree, err := parser.parse_program(tokens[:])
     if err != nil {
         fmt.println("parse error --- ", err.message)
         return
     }
+    fmt.println()
     
+    fmt.println("--> AST after `parse_program`:")
     ast.print_tree(tree.base_node)
+    ast.print_node_code(tree.base_node)
     fmt.println()
 
+    
+    fmt.println("--> Rewriting Infix Chains...")
     ast.walk_infix(&tree.base_node)
+    fmt.println()
 
+    fmt.println("--> AST with infix chains rewritten:")
     ast.print_tree(tree.base_node)
+    ast.print_node_code(tree.base_node)
     fmt.println()
 }
 

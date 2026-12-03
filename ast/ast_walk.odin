@@ -77,9 +77,7 @@ walk_visit_and_exit :: proc(root: ^Node, data: any, on_visit: Walker_Action, on_
             // expand this node and go deeper
             curr_node := frame_get_curr_node(curr_frame)
             
-            //fmt.println("visit", curr_frame.index+1, "/", len(curr_frame.children))
             on_visit(walker, curr_node)
-            curr_node = frame_get_curr_node(curr_frame) // in case curr_node's reference is changed (?)
             
             append(&walker.frames, make_ast_frame())
             new_frame := walker_get_top_frame(walker)
