@@ -250,3 +250,305 @@ print_fun_arm :: proc(arm: ^Fun_Arm, indent: int = 0) {
     fmt.printfln("%s  expr=", spaces)
     print_tree(arm.expr, indent+2)
 }
+
+get_node_type_name :: proc(node: Node) -> string {
+    switch n in node.node_variant {
+    case ^Decl:
+        switch d in n.decl_variant {
+        case ^Bad_Decl: return "Bad_Decl"
+        case ^Val_Decl: return "Val_Decl"
+        case ^Fun_Decl: return "Fun_Decl"
+        case ^Local_Decl: return "Local_Decl"
+        case ^Infix_Decl: return "Infix_Decl"
+        case ^Empty_Decl: return "Empty_Decl"
+        case ^Seq_Decl: return "Seq_Decl"
+        case: return "unknown Decl"
+        }
+    case ^Expr:
+        switch e in n.expr_variant {
+        case ^Bad_Expr: return "Bad_Expr"
+        case ^Literal_Expr: return "Literal_Expr"
+        case ^Ident_Expr: return "Ident_Expr"
+        case ^Label_Expr: return "Label_Expr"
+        case ^Tuple_Expr: return "Tuple_Expr"
+        case ^List_Expr: return "List_Expr"
+        case ^Record_Expr: return "Record_Expr"
+        case ^Let_Expr: return "Let_Expr"
+        case ^Appl_Expr: return "Appl_Expr"
+        case ^Infix_Chain_Expr: return "Infix_Chain_Expr"
+        case ^Infix_Expr: return "Infix_Expr"
+        case ^Typed_Expr: return "Typed_Expr"
+        case ^Andalso_Expr: return "Andalso_Expr"
+        case ^Orelse_Expr: return "Orelse_Expr"
+        case ^Handle_Expr: return "Handle_Expr"
+        case ^Raise_Expr: return "Raise_Expr"
+        case ^If_Expr: return "If_Expr"
+        case ^While_Expr: return "While_Expr"
+        case ^Case_Expr: return "Case_Expr"
+        case ^Fn_Expr: return "Fn_Expr"
+        case ^Seq_Expr: return "Seq_Expr"
+        case: return "unknown Expr"
+        }
+    case ^Pattern:
+        switch p in n.pattern_variant {
+        case ^Bad_Pattern: return "Bad_Pattern"
+        case ^Wildcard_Pattern: return "Wildcard_Pattern"
+        case ^Literal_Pattern: return "Literal_Pattern"
+        case ^Ident_Pattern: return "Ident_Pattern"
+        case ^List_Pattern: return "List_Pattern"
+        case ^Tuple_Pattern: return "Tuple_Pattern"
+        case ^Record_Pattern: return "Record_Pattern"
+        case ^Constructed_Pattern: return "Constructed_Pattern"
+        case ^Infix_Pattern: return "Infix_Pattern"
+        case ^Typed_Pattern: return "Typed_Pattern"
+        case ^Layered_Pattern: return "Layered_Pattern"
+        case: return "unknown Pattern"
+        }
+    case ^Type:
+        switch t in n.type_variant {
+        case ^Bad_Type: return "Bad_Type"
+        case ^Ident_Type: return "Ident_Type"
+        case ^Constructed_Type: return "Constructed_Type"
+        case ^Record_Type: return "Record_Type"
+        case ^Tuple_Type: return "Tuple_Type"
+        case ^Func_Type: return "Func_Type"
+        case: return "unknown Type"
+        }
+    case ^Node_List: return "Node_List"
+    case ^Name: return "Name"
+    case ^Expr_Field: return "Expr_Field"
+    case ^Pattern_Field: return "Pattern_Field"
+    case ^Type_Field: return "Type_Field"
+    case ^Match: return "Match"
+    case ^Match_Rule: return "Match_Rule"
+    case ^Fun_Arm: return "Fun_Arm"
+    case: return "unknown Node"
+    }
+}
+
+print_node_code :: proc(n : Node) {
+    fmt.println(code_from_ast(n))
+}
+code_from_ast :: proc(n: Node) -> string {
+    b := str.builder_make()
+    init_b := str.builder_init(&b)
+    code_from_ast_with_builder(init_b, n, 0)
+    return str.to_string(b)
+}
+code_from_ast_with_builder :: proc(b: ^str.Builder, n: Node, indent: int) {
+    spaces, err := str.repeat(" ", indent*4, context.temp_allocator)
+
+    switch v in n.node_variant {
+    case ^Decl:
+        switch d in v.decl_variant {
+        case ^Bad_Decl:
+            fmt.sbprint(b, "<Bad_Decl>")
+        case ^Val_Decl:
+            fmt.sbprint(b, "val ")
+            if d.is_rec do fmt.sbprint(b, "rec ")
+            code_from_ast_with_builder(b, d.lhs, indent)
+            fmt.sbprint(b, " = ")
+            code_from_ast_with_builder(b, d.rhs, indent)
+        case ^Fun_Decl:
+            code_from_array_node(b, "fun   ", d.arms[:], fmt.tprintf("\n%s   | ", spaces), "", indent+1)
+        case ^Local_Decl:
+            fmt.sbprint(b, "local ")
+            code_from_ast_with_builder(b, d.locals, indent+1)
+            fmt.sbprintf(b, "%sin ", spaces)
+            code_from_ast_with_builder(b, d.globals, indent+1)
+            fmt.sbprintf(b, "%send", spaces)
+        case ^Infix_Decl:
+            fmt.sbprintf(b, "infix%s ", d.is_right_assoc ? "r" : "")
+            if d.snugness != 0 do fmt.sbprintf(b, "%d ", d.snugness)
+            for name in d.names {
+                fmt.sbprintf(b, "%s ", name)
+            }
+        case ^Empty_Decl:
+            fmt.sbprint(b, "<Empty_Decl>")
+        case ^Seq_Decl:
+            code_from_array_node(b, "", d.decls[:], fmt.tprintf(";\n%s", spaces), "", indent+1)
+        }
+    
+    case ^Expr:
+        switch e in v.expr_variant {
+        case ^Bad_Expr:
+            fmt.sbprint(b, "<Bad_Expr>")
+        case ^Literal_Expr:
+            fmt.sbprint(b, e.value)
+        case ^Ident_Expr:
+            fmt.sbprint(b, e.name)
+        case ^Label_Expr:
+            fmt.sbprintf(b, "#%s", e.label)
+        case ^List_Expr:
+            code_from_array_node(b, "[ ", e.elements[:], ", ", " ]", indent+1)
+        case ^Tuple_Expr:
+            code_from_array_node(b, "( ", e.elements[:], ", ", " )", indent+1)
+        case ^Record_Expr:
+            code_from_array_node(b, "{ ", e.fields[:], ", ", " }", indent+1)
+        case ^Let_Expr:
+            fmt.sbprint(b, "let ")
+            code_from_ast_with_builder(b, e.locals, indent+1)
+            fmt.sbprintf(b, "%sin ", spaces)
+            code_from_ast_with_builder(b, e.result, indent+1)
+            fmt.sbprintf(b, "%send", spaces)
+        case ^Appl_Expr:
+            fmt.sbprintf(b, "%s", e.function)
+            for arg in e.args {
+                fmt.sbprintf(b, " %s", arg)
+            }
+        case ^Infix_Chain_Expr:
+            fmt.sbprint(b, "chain{ ")
+            if len(e.exprs) > 0 {
+                code_from_ast_with_builder(b, e.exprs[0], indent+1)
+            }
+            for i in 0..<len(e.operators) {
+                fmt.sbprintf(b, " %s ", e.operators[i])
+                code_from_ast_with_builder(b, e.exprs[i+1], indent+1)
+            }
+            fmt.sbprint(b, " }")
+        case ^Infix_Expr:
+            fmt.sbprint(b, "(")
+            code_from_ast_with_builder(b, e.left, indent)
+            fmt.sbprintf(b, " %s ", e.operator)
+            code_from_ast_with_builder(b, e.right, indent)
+            fmt.sbprint(b, ")")
+        case ^Typed_Expr:
+            code_from_ast_with_builder(b, e.expr, indent)
+            fmt.sbprint(b, " : ")
+            code_from_ast_with_builder(b, e.type, indent)
+        case ^Andalso_Expr:
+            code_from_ast_with_builder(b, e.left, indent)
+            fmt.sbprint(b, " andalso ")
+            code_from_ast_with_builder(b, e.right, indent)
+        case ^Orelse_Expr:
+            code_from_ast_with_builder(b, e.left, indent)
+            fmt.sbprint(b, " orelse ")
+            code_from_ast_with_builder(b, e.right, indent)
+        case ^Handle_Expr:
+            code_from_ast_with_builder(b, e.expr, indent)
+            fmt.sbprint(b, " handle ")
+            code_from_ast_with_builder(b, e.match, indent)
+        case ^Raise_Expr:
+            fmt.sbprint(b, "raise ")
+            code_from_ast_with_builder(b, e.raised, indent)
+        case ^If_Expr:
+            fmt.sbprint(b, "if ")
+            code_from_ast_with_builder(b, e.condition, indent+1)
+            fmt.sbprintf(b, "\n%sthen\n%s    ", spaces, spaces)
+            code_from_ast_with_builder(b, e.true_branch, indent+1)
+            fmt.sbprintf(b, "\n%selse\n%s    ", spaces, spaces)
+            code_from_ast_with_builder(b, e.false_branch, indent+1)
+        case ^While_Expr:
+            fmt.sbprint(b, "while ")
+            code_from_ast_with_builder(b, e.condition, indent+1)
+            fmt.sbprintf(b, "\n%sdo\n%s    ", spaces, spaces)
+            code_from_ast_with_builder(b, e.body, indent+1)
+        case ^Case_Expr:
+            fmt.sbprint(b, "case ")
+            code_from_ast_with_builder(b, e.pattern, indent+1)
+            fmt.sbprintf(b, "\n%sof    ", spaces)
+            code_from_ast_with_builder(b, e.pattern, indent+1)
+        case ^Fn_Expr:
+            fmt.sbprint(b, "fn ")
+            code_from_ast_with_builder(b, e.match, indent+1)
+        case ^Seq_Expr:
+            code_from_array_node(b, "", e.exprs[:], "; ", "", indent+1)
+        case:
+            fmt.sbprint(b, "[undefined expr]")
+        }
+
+    case ^Pattern:
+        switch p in v.pattern_variant {
+        case ^Bad_Pattern:
+            fmt.sbprint(b, "<Bad_Pattern>")
+        case ^Literal_Pattern:
+            fmt.sbprint(b, p.value)
+        case ^Ident_Pattern:
+            fmt.sbprint(b, p.name)
+        case ^Typed_Pattern:
+            code_from_ast_with_builder(b, p.pattern, indent)
+            fmt.sbprint(b, ": ")
+            code_from_ast_with_builder(b, p.type, indent)
+        case ^Wildcard_Pattern:
+            fmt.sbprint(b, "_")
+        case ^List_Pattern:
+            code_from_array_node(b, "[ ", p.elements[:], ", ", " ]", indent+1)
+        case ^Tuple_Pattern:
+            code_from_array_node(b, "( ", p.elements[:], ", ", " )", indent+1)
+        case ^Record_Pattern:
+            end := p.has_ellipsis ? ", ... }" : " }"
+            code_from_array_node(b, "{ ", p.fields[:], ", ", end, indent+1)
+        case ^Constructed_Pattern:
+            code_from_ast_with_builder(b, p.constructor, indent)
+            code_from_array_node(b, " ", p.args[:], " ", "", indent)
+        case ^Infix_Pattern:
+            fmt.sbprint(b, "(")
+            code_from_ast_with_builder(b, p.left, indent)
+            fmt.sbprintf(b, " %s ", p.operator)
+            code_from_ast_with_builder(b, p.right, indent)
+            fmt.sbprint(b, ")")
+        case ^Layered_Pattern:
+            fmt.sbprint(b, "%s%T: [display unimplemented]", spaces, p^)
+        case:
+            fmt.sbprint(b, "%s%s", spaces, "[undefined pattern]")
+        }
+
+    case ^Type:
+        switch t in v.type_variant {
+        case ^Bad_Type:
+            fmt.sbprint(b, "<Bad_Type>")
+        case ^Ident_Type:
+            fmt.sbprint(b, t.name)
+        case ^Constructed_Type:
+            code_from_array_node(b, "", t.args[:], " ", " ", indent)
+            code_from_ast_with_builder(b, t.constructor, indent)
+        case ^Record_Type:
+            code_from_array_node(b, "{ ", t.fields[:], ", ", " }", indent+1)
+        case ^Tuple_Type:
+            code_from_array_node(b, "", t.components[:], " * ", "", indent+1)
+        case ^Func_Type:
+            code_from_ast_with_builder(b, t.domain, indent)
+            fmt.sbprint(b, " -> ")
+            code_from_ast_with_builder(b, t.codomain, indent)
+        }
+    
+    case ^Node_List:
+        code_from_array_node(b, "nodelist{", v.elements[:], ", ", "}", indent+1)
+    case ^Name:
+        fmt.sbprintf(b, "name{%s}", v.name)
+    case ^Expr_Field:
+        fmt.sbprintf(b, "%s: ", v.label)
+        code_from_ast_with_builder(b, v.expr, indent)
+    case ^Pattern_Field:
+        fmt.sbprintf(b, "%s: ", v.label)
+        code_from_ast_with_builder(b, v.pattern, indent)
+    case ^Type_Field:
+        fmt.sbprintf(b, "%s: ", v.label)
+        code_from_ast_with_builder(b, v.type, indent)
+    case ^Match:
+        code_from_array_node(b, "", v.rules[:], fmt.tprintf("\n%s| ", spaces), "", indent)
+    case ^Match_Rule:
+        code_from_ast_with_builder(b, v.pattern, indent)
+        fmt.sbprint(b, " => ")
+        code_from_ast_with_builder(b, v.expr, indent)
+    case ^Fun_Arm:
+        fmt.sbprint(b, v.name)
+        code_from_array_node(b, " ", v.args[:], " ", " = ", indent)
+        code_from_ast_with_builder(b, v.expr, indent+1)
+    case: fmt.sbprint(b, "[undefined node]")
+    }
+}
+
+code_from_array_node :: proc(b: ^str.Builder, start: string, nodes: $T/[]$E, sep: string, end: string, indent: int) {
+    spaces, err := str.repeat(" ", indent*4, context.temp_allocator)
+
+    fmt.sbprint(b, start)
+    if len(nodes) > 0 {
+        code_from_ast_with_builder(b, nodes[0], indent+1)
+    }
+    for field in nodes[1:] {
+        fmt.sbprint(b, sep)
+        code_from_ast_with_builder(b, field, indent+1)
+    }
+    fmt.sbprint(b, end)
+}
