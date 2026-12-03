@@ -7,10 +7,32 @@ import "../ast"
 
 
 main :: proc() {
-    test_composite_parsing()
+    test_append_marks_function()
 }
 
-test_composite_parsing :: proc() {
+test_recursive_infix_parsing :: proc() {
+    script := `
+    infix 5 + -;
+    infix 6 *;
+    val x = (1-2)*(3-4)+(5-6)*(7-8)
+    `
+    test_script(&script)
+}
+
+test_composite_pattern_parsing :: proc() {
+    script := `
+    infix 5 + -;
+    infix 6 *;
+    val [1, 2] = a;
+    val (num, str) = (3, "hi");
+    val {x=x0, y=y0, w=w0, h=h0} = rect;
+    val area = case rect of {w=w, h=h, ...} => w*h;
+    fun sqr_dist ({x=x0, y=y0}, {x=x1, y=y1}) = (x1-x0)*(x1-x0)+(y1-y0)*(y1-y0)
+    `
+    test_script(&script)
+}
+
+test_composite_expr_parsing :: proc() {
     script := `
     val a = [];
     val b = ();
@@ -92,6 +114,7 @@ test_fun_decl_parsing :: proc() {
 
 test_append_marks_function :: proc() {
     script := `
+    infix @;
     fun append_marks str = let
         val cs = explode str;
         val cs' = cs @ "...?!";
@@ -148,10 +171,12 @@ test_script :: proc(script: ^string) {
     }
     
     ast.print_tree(tree.base_node)
+    fmt.println()
 
     ast.walk_infix(&tree.base_node)
 
     ast.print_tree(tree.base_node)
+    fmt.println()
 }
 
 token_test_1 :: proc() {

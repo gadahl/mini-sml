@@ -51,6 +51,9 @@ visit_infix :: proc(walker: ^Walker, node: ^Node) {
         if infix_chain_expr, valid := expr.expr_variant.(^Infix_Chain_Expr); valid {
             rewrite_infix_chain(scopes, infix_chain_expr)
             node^ = infix_chain_expr.exprs[0].base_node
+            
+            delete(infix_chain_expr.exprs)
+            delete(infix_chain_expr.operators)
             free(infix_chain_expr)
         }
     }
@@ -120,6 +123,8 @@ rewrite_snuggest_subchains :: proc(chain: ^Infix_Chain_Expr, infos: ^[dynamic]In
     if in_sequence {
         in_sequence = false
         rewrite_subchain(chain, infos, start, len(infos))
+        print_tree(chain)
+        fmt.println()
     }
 }
 
@@ -143,6 +148,13 @@ rewrite_subchain :: proc(chain: ^Infix_Chain_Expr, infos: ^[dynamic]Infix_Info, 
             op := chain.operators[j]
             right := chain.exprs[j+1]
             infix := new_infix_expr(op, left, right)
+
+            
+            fmt.println()
+            fmt.printfln("------(%s)-INFIX-j=%d------", op, j)
+            print_tree(infix)
+            fmt.println("-------------------------")
+            fmt.println()
 
             chain.exprs[j+1] = infix
         }

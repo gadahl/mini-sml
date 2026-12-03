@@ -67,29 +67,53 @@ new_ident_pattern :: proc(name: string, base: Node) -> ^Ident_Pattern {
 
 List_Pattern :: struct {
 	using base_pattern: Pattern,
-	elements: []Pattern,
+	elements: [dynamic]^Pattern,
+}
+new_list_pattern :: proc(elements: [dynamic]^Pattern, base: Node) -> ^List_Pattern {
+    list := new(List_Pattern)
+    list ^= List_Pattern { elements=elements, base_node=base }
+    connect(&list.base_pattern, list)
+    return list
 }
 
 Tuple_Pattern :: struct {
     using base_pattern: Pattern,
-    elements: []Pattern,
+    elements: [dynamic]^Pattern,
+}
+new_tuple_pattern :: proc(elements: [dynamic]^Pattern, base: Node) -> ^Tuple_Pattern {
+    tuple := new(Tuple_Pattern)
+    tuple ^= Tuple_Pattern { elements=elements, base_node=base }
+    connect(&tuple.base_pattern, tuple)
+    return tuple
 }
 
 Record_Pattern :: struct {
     using base_pattern: Pattern,
-    fields: []Pattern_Field,
+    fields: [dynamic]^Pattern_Field,
     has_ellipsis: bool,
+}
+new_record_pattern :: proc(fields: [dynamic]^Pattern_Field, has_ellipsis: bool, base: Node) -> ^Record_Pattern {
+    record := new(Record_Pattern)
+    record ^= Record_Pattern { fields=fields, has_ellipsis=has_ellipsis, base_node=base }
+    connect(&record.base_pattern, record)
+    return record
 }
 Pattern_Field :: struct {
     using base_node: Node,
     label: string,
     pattern: ^Pattern,
 }
+new_pattern_field :: proc(label: string, pattern: ^Pattern, base: Node) -> ^Pattern_Field {
+    field := new(Pattern_Field)
+    field ^= Pattern_Field { label=label, pattern=pattern, base_node=pattern.base_node }
+    connect(&field.base_node, field)
+    return field
+}
 
 Constructed_Pattern :: struct {
     using base_pattern: Pattern,
     constructor: ^Pattern,
-    args: []Pattern,
+    args: [dynamic]^Pattern,
 }
 
 Infix_Pattern :: struct {

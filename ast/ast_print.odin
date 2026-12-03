@@ -127,21 +127,27 @@ print_tree :: proc(n: Node, indent: int = 0) {
             print_tree(p.pattern, indent+2)
             fmt.printfln("%s  type=", spaces)
             print_tree(p.type, indent+2)
-
         case ^Wildcard_Pattern:
-            fmt.printfln("%s%T", spaces, p)
+            fmt.printfln("%s%T", spaces, p^)
         case ^List_Pattern:
-            fmt.printfln("%s%T: [display unimplemented]", spaces, p)
+            print_arr_node("List_Pattern", p.elements[:], indent)
         case ^Tuple_Pattern:
-            fmt.printfln("%s%T: [display unimplemented]", spaces, p)
+            print_arr_node("Tuple_Pattern", p.elements[:], indent)
         case ^Record_Pattern:
-            fmt.printfln("%s%T: [display unimplemented]", spaces, p)
+            s := fmt.tprintf("Record_Pattern%s", p.has_ellipsis ? " (has ellipsis)" : "")
+            print_arr_node(s, p.fields[:], indent)
         case ^Constructed_Pattern:
-            fmt.printfln("%s%T: [display unimplemented]", spaces, p)
+            fmt.printfln("%s%T: ", spaces, p^)
+            fmt.printfln("%s  constructor=", spaces)
+            print_tree(p.constructor, indent+2)
+            print_arr_node("args", p.args[:], indent+1)
         case ^Infix_Pattern:
-            fmt.printfln("%s%T: [display unimplemented]", spaces, p)
+            fmt.printfln("%s%T: ", spaces, p^)
+            print_tree(p.left, indent+1)
+            fmt.printfln("%s  (%s)", spaces, p.operator)
+            print_tree(p.right, indent+1)
         case ^Layered_Pattern:
-            fmt.printfln("%s%T: [display unimplemented]", spaces, p)
+            fmt.printfln("%s%T: [display unimplemented]", spaces, p^)
         case:
             fmt.printfln("%s%s", spaces, "[undefined pattern]")
         }
@@ -216,7 +222,7 @@ print_interleaved :: proc(name: string, nodes: $T/[]$E, operators: []string, ind
 
     print_tree(nodes[0], indent+1)
     for i in 1..<len(nodes) {
-        fmt.printfln("%s(%s)", spaces, operators[i-1])
+        fmt.printfln("%s  (%s)", spaces, operators[i-1])
         print_tree(nodes[i], indent+1)
     }
     fmt.print(spaces)
