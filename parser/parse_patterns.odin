@@ -167,11 +167,18 @@ parse_pattern_field :: proc(parser: ^Parser) -> (out: ^ast.Pattern_Field, out_er
     name := label.name
     free(label)
 
-    eq_err := parse_keyword(parser, "=")
-    if eq_err != nil do return nil, eq_err
-    
-    pattern, pattern_err := parse_pattern(parser)
-    if pattern_err != nil do return nil, pattern_err
+    pattern: ^ast.Pattern
 
+    eq_err := parse_keyword(parser, "=")
+    if eq_err == nil {
+
+        pattern_err: ^ParseErr
+        pattern, pattern_err = parse_pattern(parser)
+        if pattern_err != nil do return nil, pattern_err
+    }
+    else {
+        pattern = ast.new_ident_pattern(name, ast.Node{})
+    }
+    
     return ast.new_pattern_field(name, pattern, pattern.base_node), nil
 }

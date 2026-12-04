@@ -350,7 +350,13 @@ code_from_ast_with_builder :: proc(b: ^str.Builder, n: Node, indent: int) {
             fmt.sbprint(b, " = ")
             code_from_ast_with_builder(b, d.rhs, indent)
         case ^Fun_Decl:
-            code_from_array_node(b, "fun   ", d.arms[:], fmt.tprintf("\n%s   | ", spaces), "", indent+1)
+            if len(d.arms) == 1 {
+                fmt.sbprint(b, "fun ")
+                code_from_ast_with_builder(b, d.arms[0], indent+1)
+            }
+            else {
+                code_from_array_node(b, "fun   ", d.arms[:], fmt.tprintf("\n%s   | ", spaces), "", indent+1)
+            }
         case ^Local_Decl:
             fmt.sbprint(b, "local ")
             code_from_ast_with_builder(b, d.locals, indent+1)
