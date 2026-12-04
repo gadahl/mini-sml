@@ -403,10 +403,10 @@ code_from_ast_with_builder :: proc(b: ^str.Builder, n: Node, indent: int) {
             fmt.sbprint(b, "chain{ ")
             if len(e.exprs) > 0 {
                 code_from_ast_with_builder(b, e.exprs[0], indent+1)
-            }
-            for i in 0..<len(e.operators) {
-                fmt.sbprintf(b, " %s ", e.operators[i])
-                code_from_ast_with_builder(b, e.exprs[i+1], indent+1)
+                for i in 0..<len(e.operators) {
+                    fmt.sbprintf(b, " %s ", e.operators[i])
+                    code_from_ast_with_builder(b, e.exprs[i+1], indent+1)
+                }
             }
             fmt.sbprint(b, " }")
         case ^Infix_Expr:
@@ -520,10 +520,10 @@ code_from_ast_with_builder :: proc(b: ^str.Builder, n: Node, indent: int) {
     case ^Name:
         fmt.sbprintf(b, "name{%s}", v.name)
     case ^Expr_Field:
-        fmt.sbprintf(b, "%s: ", v.label)
+        fmt.sbprintf(b, "%s=", v.label)
         code_from_ast_with_builder(b, v.expr, indent)
     case ^Pattern_Field:
-        fmt.sbprintf(b, "%s: ", v.label)
+        fmt.sbprintf(b, "%s=", v.label)
         code_from_ast_with_builder(b, v.pattern, indent)
     case ^Type_Field:
         fmt.sbprintf(b, "%s: ", v.label)
@@ -548,10 +548,10 @@ code_from_array_node :: proc(b: ^str.Builder, start: string, nodes: $T/[]$E, sep
     fmt.sbprint(b, start)
     if len(nodes) > 0 {
         code_from_ast_with_builder(b, nodes[0], indent+1)
-    }
-    for field in nodes[1:] {
-        fmt.sbprint(b, sep)
-        code_from_ast_with_builder(b, field, indent+1)
+        for field in nodes[1:] {
+            fmt.sbprint(b, sep)
+            code_from_ast_with_builder(b, field, indent+1)
+        }
     }
     fmt.sbprint(b, end)
 }
