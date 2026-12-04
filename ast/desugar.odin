@@ -15,160 +15,61 @@ walk_and_print :: proc(root: ^Node) {
 }
 
 
-Infix_Scope :: map[string]Infix_Info
-
-Infix_Info :: struct {
-    name: string,
-    snugness: int,
-    is_right_assoc: bool,
+walk_desugar :: proc(root: ^Node) {
+    walk(root, nil, visit_desugar)
 }
 
-walk_infix :: proc(root: ^Node) {
-    scopes := make([dynamic]Infix_Scope)
-    append(&scopes, make(Infix_Scope))
+visit_desugar :: proc(walker: ^Walker, node: ^Node) {
 
-    walk(root, scopes, visit_infix, exit_infix)
-}
-
-visit_infix :: proc(walker: ^Walker, node: ^Node) {
-    scopes := unwrap_data(walker, [dynamic]Infix_Scope)
-
-    // if is_scope(node)
-    if false {
-        append(scopes, make(Infix_Scope))
-    }
-
-    if decl, valid := node.node_variant.(^Decl); valid {
-        if infix_decl, valid := decl.decl_variant.(^Infix_Decl); valid {
-            scope := &scopes[len(scopes)-1]
-            for name in infix_decl.names {
-                map_insert(scope, name, Infix_Info { name, infix_decl.snugness, infix_decl.is_right_assoc })
-            }
-            //fmt.printf("%#v\n\n", scopes)
-        }
-    }
-    else if expr, valid := node.node_variant.(^Expr); valid {
-        if infix_chain_expr, valid := expr.expr_variant.(^Infix_Chain_Expr); valid {
-            rewrite_infix_chain(scopes, infix_chain_expr)
-            expr^ = infix_chain_expr.exprs[0]^
-            
-            // TODO: these lines cause bugs?
-            //delete(infix_chain_expr.exprs)
-            //delete(infix_chain_expr.operators)
-            //free(infix_chain_expr)
-        }
-    }
-}
-
-rewrite_infix_chain :: proc(scopes: ^[dynamic]Infix_Scope, chain: ^Infix_Chain_Expr) {
-    infix_infos := make([dynamic]Infix_Info)
-    defer delete(infix_infos)
-
-    for name in chain.operators {
-        found := false
-        #reverse for scope in scopes {
-            if name in scope {
-                append(&infix_infos, scope[name])
-                found = true
-                break
-            }
-        }
-        if !found do panic(fmt.tprintf("error: no operator `%s` exists in scope", name))
-    }
-
-    for len(chain.operators) > 0 {
-        rewrite_snuggest_subchains(chain, &infix_infos)
-    }
-}
-
-rewrite_snuggest_subchains :: proc(chain: ^Infix_Chain_Expr, infos: ^[dynamic]Infix_Info) {
-    snuggest := 0
-    for info in infos {
-        if info.snugness > snuggest {
-            snuggest = info.snugness
-        }
-    }
-
-    start: int
-    in_sequence := false
-    is_right_assoc: bool
-
-    for i := 0; i < len(infos); i += 1 {
-        info := infos[i]
-        if !in_sequence {
-            if info.snugness == snuggest {
-                start = i
-                in_sequence = true
-                is_right_assoc = info.is_right_assoc
-            }
-        }
-        else {
-            if info.snugness == snuggest {
-                if info.is_right_assoc != is_right_assoc {
-                    panic(fmt.tprintf(
-                        "error: forbidden mixing of operators `%s` and `%s` with precedence %d", 
-                        info.name, 
-                        infos[i-1].name, 
-                        snuggest,
-                    ))
-                }
-            }
-            else {
-                in_sequence = false
-                rewrite_subchain(chain, infos, start, i)
-                i = start
-            }
-        }
-    }
+    #partial switch n in node.node_variant {
     
-    if in_sequence {
-        in_sequence = false
-        rewrite_subchain(chain, infos, start, len(infos))
-        // print_tree(chain)
-        // fmt.println()
-    }
-}
-
-rewrite_subchain :: proc(chain: ^Infix_Chain_Expr, infos: ^[dynamic]Infix_Info, lo, hi: int) {
+    case ^Decl:
+        #partial switch x in n.decl_variant {
+        case ^Fun_Decl: 
+            /* 
+            `fun f a 1 = x 
+              | f a b = y`
+            -->
+            `val rec f = fn $1 => fn $2 => 
+                case ($1, $2) of 
+                  (a, 1) => x
+                | (a, b) => y`
+            */
+        case: return
+        }
     
-    if infos[0].is_right_assoc {
-        for j := hi-1; j >= lo; j -= 1 {
-            left := chain.exprs[j]
-            op := chain.operators[j]
-            right := chain.exprs[j+1]
-            infix := new_infix_expr(op, left, right)
-
-            chain.exprs[j] = &infix.base_expr
+    case ^Expr:
+        #partial switch x in n.expr_variant {
+        case ^Label_Expr: // `# lab` --> `fn {lab=$1, ...} => $1`
+        case ^Tuple_Expr: // `(a1, a2, ..., an)` --> `{1: a1, 2: a2, ..., n: an}`
+        case ^List_Expr: // todo: `[a,b,c]` --> `a :: b :: c :: nil`
+        case ^Infix_Expr: // todo: rewrite as regular function application?
+        case ^Andalso_Expr: // rewrite as `if` expr
+        case ^Orelse_Expr: // rewrite as `if` expr
+        case ^If_Expr: // `if c then e1 else e2` => `case c of true => e1 | false => e2`
+        case ^While_Expr: // `while c do e` => `let val rec $1 = fn () => if c then (e; $1 ()) else () in $1 () end`
+        case ^Case_Expr: // `case e of match` --> `(fn match) (e)`
+        case ^Seq_Expr: // `(e1; ...; en; e)` --> `case e1 of (_) => ... => case en of (_) => e`
+        case: return
+        }
+    
+    case ^Pattern: 
+        #partial switch x in n.pattern_variant {
+        case ^List_Pattern: // todo: `[a,b,c]` --> `a :: b :: c :: nil`
+        case ^Tuple_Pattern: // `(a1, a2, ..., an)` --> `{1: a1, 2: a2, ..., n: an}`
+        case ^Infix_Pattern: // todo: rewrite as regular constructor?
+        case: return
         }
 
-        remove_range(&chain.exprs, lo+1, hi+1)
-    }
-    else {
-        for j := lo; j < hi; j += 1 {
-            left := chain.exprs[j]
-            op := chain.operators[j]
-            right := chain.exprs[j+1]
-            infix := new_infix_expr(op, left, right)
-
-            chain.exprs[j+1] = &infix.base_expr
+    case ^Type:
+        #partial switch x in n.type_variant {
+        case ^Tuple_Type: // `a1 * a2 * ... * an` --> `{1: a1, 2: a2, ..., n: an}`
+        case: return
         }
-
-        remove_range(&chain.exprs, lo, hi)
+    case: return
     }
-    
-    remove_range(&chain.operators, lo, hi)
-    remove_range(infos, lo, hi)
-}
 
-
-
-
-exit_infix :: proc(walker: ^Walker, node: ^Node) {
-    // if is_scope(node)
-    if false {
-        scopes := unwrap_data(walker, [dynamic]Infix_Scope)
-
-        scope := pop(scopes)
-        delete(scope)
-    }
+    // call recursively until no more rewrite can be done for this node
+    // requires `node` to refer to the new node after replacement
+    visit_desugar(walker, node)
 }
