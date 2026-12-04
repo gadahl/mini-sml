@@ -374,7 +374,10 @@ code_from_ast_with_builder :: proc(b: ^str.Builder, n: Node, indent: int) {
         case ^Bad_Expr:
             fmt.sbprint(b, "<Bad_Expr>")
         case ^Literal_Expr:
-            fmt.sbprint(b, e.value)
+            #partial switch val in e.value {
+            case string: fmt.sbprintf(b, "`%s`", e.value)
+            case: fmt.sbprint(b, e.value)
+            }
         case ^Ident_Expr:
             fmt.sbprint(b, e.name)
         case ^Label_Expr:
@@ -446,8 +449,8 @@ code_from_ast_with_builder :: proc(b: ^str.Builder, n: Node, indent: int) {
         case ^Case_Expr:
             fmt.sbprint(b, "case ")
             code_from_ast_with_builder(b, e.pattern, indent+1)
-            fmt.sbprintf(b, "\n%sof    ", spaces)
-            code_from_ast_with_builder(b, e.pattern, indent+1)
+            fmt.sbprintf(b, " of\n%s  ", spaces)
+            code_from_ast_with_builder(b, e.match, indent+1)
         case ^Fn_Expr:
             fmt.sbprint(b, "fn ")
             code_from_ast_with_builder(b, e.match, indent+1)

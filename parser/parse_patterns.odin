@@ -127,7 +127,7 @@ parse_atomic_pattern :: proc(parser: ^Parser) -> (out: ^ast.Pattern, out_err: ^P
             
         }
 
-        record := ast.new_record_pattern(fields, false, fields[0].base_node)
+        record := ast.new_record_pattern(fields, has_ellipsis, fields[0].base_node)
 
         end_err := parse_keyword(parser, "}")
         if end_err != nil do return nil, end_err

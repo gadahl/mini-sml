@@ -7,7 +7,7 @@ import "../ast"
 
 
 main :: proc() {
-    test_recursive_infix_parsing()
+    test_composite_pattern_parsing()
 }
 
 test_recursive_infix_parsing :: proc() {
@@ -23,7 +23,7 @@ test_composite_pattern_parsing :: proc() {
     script := `
     infix 5 + -;
     infix 6 *;
-    val [1, 2] = a;
+    val [a1, a2] = a;
     val (num, str) = (3, "hi");
     val {x=x0, y=y0, w=w0, h=h0} = rect;
     val area = case rect of {w=w, h=h, ...} => w*h;
