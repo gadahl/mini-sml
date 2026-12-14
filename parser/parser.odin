@@ -206,7 +206,7 @@ parse_match :: proc(parser: ^Parser) -> (out: ^ast.Match, out_err: ^ParseErr) {
         append(&rules, rule)
     }
 
-    return ast.new_match(rules, first_rule.base_node), nil
+    return ast.new_match(rules), nil
 }
 
 parse_match_rule :: proc(parser: ^Parser) -> (out: ^ast.Match_Rule, out_err: ^ParseErr) {

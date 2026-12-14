@@ -90,8 +90,8 @@ parse_expr :: proc(parser: ^Parser) -> (out: ^ast.Expr, out_err: ^ParseErr) {
         return ast.new_while_expr(cond_expr, body), nil
     }
     if err := parse_keyword(parser, "case"); err == nil {
-        pattern, pattern_err := parse_pattern(parser)
-        if pattern_err != nil do return nil, pattern_err
+        expr, expr_err := parse_expr(parser)
+        if expr_err != nil do return nil, expr_err
 
         if err := parse_keyword(parser, "of"); err != nil {
             return nil, err
@@ -100,7 +100,7 @@ parse_expr :: proc(parser: ^Parser) -> (out: ^ast.Expr, out_err: ^ParseErr) {
         match, match_err := parse_match(parser)
         if match_err != nil do return nil, match_err
 
-        return ast.new_case_expr(pattern, match), nil
+        return ast.new_case_expr(expr, match), nil
     }
     if err := parse_keyword(parser, "fn"); err == nil {
         match, match_err := parse_match(parser)

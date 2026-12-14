@@ -102,8 +102,8 @@ print_tree :: proc(n: Node, indent: int = 0) {
             print_tree(e.body, indent+2)
         case ^Case_Expr:
             fmt.printfln("%s%T ", spaces, e^)
-            fmt.printfln("%s  pattern=", spaces)
-            print_tree(e.pattern, indent+2)
+            fmt.printfln("%s  expr=", spaces)
+            print_tree(e.expr, indent+2)
             print_arr_node("rules", e.match.rules[:], indent+1)
         case ^Fn_Expr:
             print_arr_node("Fn_Expr: rules", e.match.rules[:], indent)
@@ -456,7 +456,7 @@ code_from_ast_with_builder :: proc(b: ^str.Builder, n: Node, indent: int) {
             code_from_ast_with_builder(b, e.body, indent+1)
         case ^Case_Expr:
             fmt.sbprint(b, "case ")
-            code_from_ast_with_builder(b, e.pattern, indent+1)
+            code_from_ast_with_builder(b, e.expr, indent)
             fmt.sbprintf(b, " of\n%s  ", spaces)
             code_from_ast_with_builder(b, e.match, indent+1)
         case ^Fn_Expr:

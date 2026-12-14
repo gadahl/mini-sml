@@ -66,9 +66,9 @@ Match :: struct {
     using base_node: Node,
     rules: [dynamic]^Match_Rule,
 }
-new_match :: proc(rules: [dynamic]^Match_Rule, base: Node) -> ^Match {
+new_match :: proc(rules: [dynamic]^Match_Rule) -> ^Match {
     match_node := new(Match)
-    match_node ^= Match { base_node=base, rules=rules }
+    match_node ^= Match { rules=rules, base_node=rules[0].base_node }
     match_node.children = make([dynamic]Node_Ref, len(rules))
     for &r, i in rules {
         match_node.children[i] = &r

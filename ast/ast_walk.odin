@@ -188,7 +188,7 @@ add_children2 :: proc(list: ^[dynamic]Node_Ref, n: ^Node) {
             add_single_child(list, &e.condition, e.condition)
             add_single_child(list, &e.body, e.body)
         case ^Case_Expr:
-            add_single_child(list, &e.pattern, e.pattern)
+            add_single_child(list, &e.expr, e.expr)
             add_single_child(list, &e.match, e.match)
         case ^Fn_Expr:
             add_single_child(list, &e.match, e.match)

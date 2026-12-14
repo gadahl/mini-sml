@@ -7,7 +7,7 @@ import "../ast"
 
 
 main :: proc() {
-    test_composite_pattern_parsing()
+    test_if_parsing()
 }
 
 test_recursive_infix_parsing :: proc() {
@@ -70,6 +70,7 @@ test_lambda_fn_parsing :: proc() {
 
 test_while_case_parsing :: proc() {
     script := `
+    infix < ;
     val x' = while x < limit
     do increase x;
 
@@ -82,6 +83,7 @@ test_while_case_parsing :: proc() {
 
 test_if_parsing :: proc() {
     script := `
+    infix < ;
     val v1 = 9;
     val v2 = if v1 < 5 then 5 else v1;
     `

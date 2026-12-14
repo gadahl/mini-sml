@@ -259,13 +259,13 @@ new_while_expr :: proc(condition: ^Expr, body: ^Expr) -> ^While_Expr {
 
 Case_Expr :: struct {
     using base_expr: Expr,
-    pattern: ^Pattern,
+    expr: ^Expr,
     match: ^Match,
 }
-new_case_expr :: proc(pattern: ^Pattern, match: ^Match) -> ^Case_Expr {
+new_case_expr :: proc(expr: ^Expr, match: ^Match) -> ^Case_Expr {
     case_expr := new(Case_Expr)
-    case_expr ^= Case_Expr { pattern=pattern, match=match, base_node=pattern.base_node }
-    case_expr.children = node_make_children(&case_expr.pattern, &case_expr.match)
+    case_expr ^= Case_Expr { expr=expr, match=match, base_node=expr.base_node }
+    case_expr.children = node_make_children(&case_expr.expr, &case_expr.match)
     connect(&case_expr.base_expr, case_expr)
     return case_expr
 }
