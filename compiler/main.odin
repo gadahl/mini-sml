@@ -28,6 +28,7 @@ test_composite_pattern_parsing :: proc() {
     val {x=x0, y=y0, w=w0, h=h0} = rect;
     val area = case rect of {w=w, h=h, ...} => w*h;
     val area2 = case rect of {w, h, ...} => w*h;
+    val area3 = #w rect * #h rect
     `
     test_script(&script)
 }
@@ -175,12 +176,11 @@ test_script :: proc(script: ^string) {
     }
     fmt.println()
     
-    fmt.println("--> AST after `parse_program`:")
-    //ast.print_tree(tree.base_node)
-    ast.print_node_code(tree.base_node)
-    fmt.println()
+    // fmt.println("--> AST after `parse_program`:")
+    // //ast.print_tree(tree.base_node)
+    // ast.print_node_code(tree.base_node)
+    // fmt.println()
 
-    
     fmt.println("--> Rewriting Infix Chains...")
     ast.walk_infix(&tree.base_decl)
     fmt.println()

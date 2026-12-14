@@ -49,7 +49,7 @@ print_tree :: proc(n: Node, indent: int = 0) {
             print_arr_node("Record_Expr", e.fields[:], indent)
         case ^Let_Expr:
             fmt.printfln("%s%T: ", spaces, e^)
-            print_arr_node("locals", e.locals.decls[:], indent+1)
+            print_tree(e.locals, indent+1)
             fmt.printfln("%s  expr=", spaces)
             print_tree(e.result, indent+2)
         case ^Appl_Expr:
@@ -387,13 +387,14 @@ code_from_ast_with_builder :: proc(b: ^str.Builder, n: Node, indent: int) {
         case ^Ident_Expr:
             fmt.sbprint(b, e.name)
         case ^Label_Expr:
-            fmt.sbprintf(b, "#%s", e.label)
+            fmt.sbprint(b, "#")
+            fmt.sbprintf(b, "%s", e.label)
         case ^List_Expr:
-            code_from_array_node(b, "[ ", e.elements[:], ", ", " ]", indent+1)
+            code_from_array_node(b, "[ ", e.elements[:], ", ", " ]", indent)
         case ^Tuple_Expr:
-            code_from_array_node(b, "( ", e.elements[:], ", ", " )", indent+1)
+            code_from_array_node(b, "( ", e.elements[:], ", ", " )", indent)
         case ^Record_Expr:
-            code_from_array_node(b, "{ ", e.fields[:], ", ", " }", indent+1)
+            code_from_array_node(b, "{ ", e.fields[:], ", ", " }", indent)
         case ^Let_Expr:
             fmt.sbprint(b, "let ")
             code_from_ast_with_builder(b, e.locals, indent+1)
@@ -401,17 +402,18 @@ code_from_ast_with_builder :: proc(b: ^str.Builder, n: Node, indent: int) {
             code_from_ast_with_builder(b, e.result, indent+1)
             fmt.sbprintf(b, "%send", spaces)
         case ^Appl_Expr:
-            fmt.sbprintf(b, "%s", e.function)
+            code_from_ast_with_builder(b, e.function, indent)
             for arg in e.args {
-                fmt.sbprintf(b, " %s", arg)
+                fmt.sbprint(b, " ")
+                code_from_ast_with_builder(b, arg, indent)
             }
         case ^Infix_Chain_Expr:
             fmt.sbprint(b, "chain{ ")
             if len(e.exprs) > 0 {
-                code_from_ast_with_builder(b, e.exprs[0], indent+1)
+                code_from_ast_with_builder(b, e.exprs[0], indent)
                 for i in 0..<len(e.operators) {
                     fmt.sbprintf(b, " %s ", e.operators[i])
-                    code_from_ast_with_builder(b, e.exprs[i+1], indent+1)
+                    code_from_ast_with_builder(b, e.exprs[i+1], indent)
                 }
             }
             fmt.sbprint(b, " }")
@@ -458,10 +460,11 @@ code_from_ast_with_builder :: proc(b: ^str.Builder, n: Node, indent: int) {
             fmt.sbprintf(b, " of\n%s  ", spaces)
             code_from_ast_with_builder(b, e.match, indent+1)
         case ^Fn_Expr:
-            fmt.sbprint(b, "fn ")
-            code_from_ast_with_builder(b, e.match, indent+1)
+            fmt.sbprint(b, "(fn ")
+            code_from_ast_with_builder(b, e.match, indent)
+            fmt.sbprint(b, ")")
         case ^Seq_Expr:
-            code_from_array_node(b, "", e.exprs[:], "; ", "", indent+1)
+            code_from_array_node(b, "", e.exprs[:], "; ", "", indent)
         case:
             fmt.sbprint(b, "[undefined expr]")
         }
