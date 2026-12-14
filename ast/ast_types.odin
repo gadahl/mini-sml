@@ -5,7 +5,7 @@ Type :: struct {
 	type_variant: Any_Type,
 }
 
-Any_Type :: union {
+Any_Type :: union #no_nil {
     ^Bad_Type,
     ^Ident_Type,
     ^Constructed_Type,
@@ -28,6 +28,7 @@ Bad_Type :: struct {
 new_bad_type :: proc(base: Node) -> ^Bad_Type {
     bad := new(Bad_Type)
     bad ^= { base_node=base }
+    bad.children = node_make_children()
     connect(&bad.base_type, bad)
     return bad
 }
@@ -39,6 +40,7 @@ Ident_Type :: struct {
 new_ident_type :: proc(name: string, base: Node) -> ^Ident_Type {
     ident := new(Ident_Type)
     ident ^= Ident_Type { name=name, base_node=base }
+    ident.children = node_make_children()
     connect(&ident.base_type, ident)
     return ident
 }
@@ -72,6 +74,20 @@ Func_Type :: struct {
 new_func_type :: proc(domain: ^Type, codomain: ^Type) -> ^Func_Type {
     func := new(Func_Type)
     func ^= Func_Type { domain=domain, codomain=codomain, base_node=domain.base_node }
+    func.children = node_make_children(&func.domain, &func.codomain)
     connect(&func.base_type, func)
     return func
+}
+
+
+get_base_type :: proc(variant: Any_Type) -> ^Type {
+    switch t in variant {
+    case ^Bad_Type: return &t.base_type
+    case ^Ident_Type: return &t.base_type
+    case ^Constructed_Type: return &t.base_type
+    case ^Record_Type: return &t.base_type
+    case ^Tuple_Type: return &t.base_type
+    case ^Func_Type: return &t.base_type
+    }
+    return nil
 }

@@ -11,20 +11,29 @@ Infix_Info :: struct {
     is_right_assoc: bool,
 }
 
-walk_infix :: proc(root: ^Node) {
+walk_infix :: proc(root: Node) {
     scopes := make([dynamic]Infix_Scope)
     append(&scopes, make(Infix_Scope))
 
-    walk(root, scopes, visit_infix, exit_infix)
+    walk(
+        root,
+        &Visitor {
+            visit=visit_infix,
+            leave=exit_infix,
+            data=scopes,
+        }
+    )
 }
 
-visit_infix :: proc(walker: ^Walker, node: ^Node) {
-    scopes := unwrap_data(walker, [dynamic]Infix_Scope)
+visit_infix :: proc(visitor: ^Visitor, ref: Node_Ref) {
+    scopes := unwrap_data(visitor, [dynamic]Infix_Scope)
 
     // if is_scope(node)
     if false {
         append(scopes, make(Infix_Scope))
     }
+
+    node := get_ref_base(ref)
 
     if decl, valid := node.node_variant.(^Decl); valid {
         if infix_decl, valid := decl.decl_variant.(^Infix_Decl); valid {
@@ -38,14 +47,12 @@ visit_infix :: proc(walker: ^Walker, node: ^Node) {
     else if expr, valid := node.node_variant.(^Expr); valid {
         if infix_chain_expr, valid := expr.expr_variant.(^Infix_Chain_Expr); valid {
             rewrite_infix_chain(scopes, infix_chain_expr)
-            expr^ = infix_chain_expr.exprs[0]^
-            
-            // TODO: these lines cause bugs?
-            //delete(infix_chain_expr.exprs)
-            //delete(infix_chain_expr.operators)
-            //free(infix_chain_expr)
+
+            replace_node_at_ref(ref, infix_chain_expr.exprs[0])
         }
     }
+
+    //return node
 }
 
 rewrite_infix_chain :: proc(scopes: ^[dynamic]Infix_Scope, chain: ^Infix_Chain_Expr) {
@@ -150,10 +157,10 @@ rewrite_subchain :: proc(chain: ^Infix_Chain_Expr, infos: ^[dynamic]Infix_Info, 
 
 
 
-exit_infix :: proc(walker: ^Walker, node: ^Node) {
+exit_infix :: proc(visitor: ^Visitor, ref: Node_Ref) {
     // if is_scope(node)
     if false {
-        scopes := unwrap_data(walker, [dynamic]Infix_Scope)
+        scopes := unwrap_data(visitor, [dynamic]Infix_Scope)
 
         scope := pop(scopes)
         delete(scope)

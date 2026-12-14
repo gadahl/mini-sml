@@ -3,23 +3,36 @@ package ast
 import "core:fmt"
 
 
-walk_and_print :: proc(root: ^Node) {
+walk_and_print :: proc(root: Node) {
     walk(
-        root, 
-        nil,
-        proc(walker: ^Walker, node: ^Node) {
-            print_tree(node^)
-            fmt.println()
-        },
+        root,
+        &Visitor {
+            visit=proc(v: ^Visitor, node: Node_Ref) {
+                print_tree(get_ref_base(node))
+                fmt.println()
+            },
+            leave=proc(^Visitor, Node_Ref) {},
+            data=nil,
+        }
     )
 }
 
 
-walk_desugar :: proc(root: ^Node) {
-    walk(root, nil, visit_desugar)
+walk_desugar :: proc(root: Node) {
+    walk(
+        root,
+        &Visitor {
+            visit=visit_desugar,
+            leave=proc(^Visitor, Node_Ref) {},
+            data=nil,
+        }
+    )
 }
 
-visit_desugar :: proc(walker: ^Walker, node: ^Node) {
+visit_desugar :: proc(visitor: ^Visitor, ref: Node_Ref) {
+
+    node := get_ref_base(ref)
+    new_node_maybe: Maybe(^Node) = nil
 
     #partial switch n in node.node_variant {
     
@@ -42,6 +55,7 @@ visit_desugar :: proc(walker: ^Walker, node: ^Node) {
         #partial switch x in n.expr_variant {
         case ^Label_Expr: // `# lab` --> `fn {lab=$1, ...} => $1`
         case ^Tuple_Expr: // `(a1, a2, ..., an)` --> `{1: a1, 2: a2, ..., n: an}`
+            new_node_maybe = rewrite_tuple(x)
         case ^List_Expr: // todo: `[a,b,c]` --> `a :: b :: c :: nil`
         case ^Infix_Expr: // todo: rewrite as regular function application?
         case ^Andalso_Expr: // rewrite as `if` expr
@@ -70,6 +84,19 @@ visit_desugar :: proc(walker: ^Walker, node: ^Node) {
     }
 
     // call recursively until no more rewrite can be done for this node
-    // requires `node` to refer to the new node after replacement
-    visit_desugar(walker, node)
+    new_node, has_node := new_node_maybe.(^Node); 
+    if !has_node do return
+    
+    ok := replace_node_at_ref(ref, new_node)
+    if !ok do panic(fmt.tprintf("tried to replace node with wrong node type --- ref: %v, new_node: %v", ref, new_node))
+
+    visit_desugar(visitor, ref)
+}
+
+rewrite_tuple :: proc(expr: ^Tuple_Expr) -> ^Record_Expr {
+    fields := make([dynamic]^Expr_Field, len(expr.elements))
+    for e, i in expr.elements {
+        fields[i] = new_expr_field(fmt.tprintf("%d", i+1), e)
+    }
+    return new_record_expr(fields, expr.base_node)
 }

@@ -27,7 +27,7 @@ test_composite_pattern_parsing :: proc() {
     val (num, str) = (3, "hi");
     val {x=x0, y=y0, w=w0, h=h0} = rect;
     val area = case rect of {w=w, h=h, ...} => w*h;
-    fun sqr_dist ({x=x0, y=y0}, {x=x1, y=y1}) = (x1-x0)*(x1-x0)+(y1-y0)*(y1-y0)
+    val area2 = case rect of {w, h, ...} => w*h;
     `
     test_script(&script)
 }
@@ -176,17 +176,25 @@ test_script :: proc(script: ^string) {
     fmt.println()
     
     fmt.println("--> AST after `parse_program`:")
-    ast.print_tree(tree.base_node)
+    //ast.print_tree(tree.base_node)
     ast.print_node_code(tree.base_node)
     fmt.println()
 
     
     fmt.println("--> Rewriting Infix Chains...")
-    ast.walk_infix(&tree.base_node)
+    ast.walk_infix(&tree.base_decl)
     fmt.println()
 
     fmt.println("--> AST with infix chains rewritten:")
-    ast.print_tree(tree.base_node)
+    //ast.print_tree(tree.base_node)
+    ast.print_node_code(tree.base_node)
+    fmt.println()
+
+    fmt.println("--> Desugaring...")
+    ast.walk_desugar(&tree.base_decl)
+    fmt.println()
+
+    fmt.println("--> AST after desugaring:")
     ast.print_node_code(tree.base_node)
     fmt.println()
 }

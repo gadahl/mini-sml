@@ -5,14 +5,13 @@ import "core:fmt"
 
 
 Walker :: struct {
-    frames: [dynamic]Frame,
-    data: any
+    frames: [dynamic]Frame
 }
-new_walker :: proc(data: any) -> ^Walker {
+new_walker :: proc() -> ^Walker {
     frames := make([dynamic]Frame)
 
     walker := new(Walker)
-    walker ^= { frames, data }
+    walker ^= { frames }
     return walker;
 }
 free_walker :: proc(walker: ^Walker) {
@@ -27,45 +26,44 @@ walker_get_top_frame :: proc(walker: ^Walker) -> ^Frame {
 }
 
 Frame :: struct {
-    children: [dynamic]^Node,
+    children: [dynamic]Node_Ref,
     index: int,
 }
 make_ast_frame :: proc() -> Frame {
     return Frame { 
-        children=make([dynamic]^Node),
+        children=make([dynamic]Node_Ref),
         index=0,
     }
 }
 delete_ast_frame :: proc(frame: Frame) {
     delete(frame.children)
 }
-frame_get_curr_node :: proc(frame: ^Frame) -> ^Node {
+frame_get_curr_node :: proc(frame: ^Frame) -> Node_Ref {
     return frame.children[frame.index]
 }
 
 
-unwrap_data :: proc(walker: ^Walker, $T: typeid, loc: runtime.Source_Code_Location = #caller_location) -> ^T {
-    if walker.data.id != T {
-        panic(fmt.tprintf("expected `%v`, got `%v`", typeid_of(T), walker.data.id), loc)
+unwrap_data :: proc(visitor: ^Visitor, $T: typeid, loc: runtime.Source_Code_Location = #caller_location) -> ^T {
+    if visitor.data.id != T {
+        panic(fmt.tprintf("expected `%v`, got `%v`", typeid_of(T), visitor.data.id), loc)
     }
-    return cast(^T)walker.data.data
+    return cast(^T)visitor.data.data
 }
 
 
-Walker_Action :: proc(^Walker, ^Node)
-
-walk :: proc { walk_visit, walk_visit_and_exit }
-
-walk_visit :: proc(root: ^Node, data: any, on_visit: Walker_Action) {
-    walk_visit_and_exit(root, data, on_visit, proc(^Walker, ^Node){})
+Visitor :: struct {
+    visit: proc(^Visitor, Node_Ref),
+    leave: proc(^Visitor, Node_Ref),
+    data: any,
 }
 
-walk_visit_and_exit :: proc(root: ^Node, data: any, on_visit: Walker_Action, on_exit: Walker_Action) {
+
+walk :: proc(root: Node, visitor: ^Visitor) {
 
     root_frame := make_ast_frame()
-    append(&root_frame.children, root)
+    root_frame.children = root.children
     
-    walker := new_walker(data)
+    walker := new_walker()
     defer free_walker(walker)
     append(&walker.frames, root_frame)
 
@@ -73,16 +71,26 @@ walk_visit_and_exit :: proc(root: ^Node, data: any, on_visit: Walker_Action, on_
 
         curr_frame := walker_get_top_frame(walker)
 
+        // expand this node and go deeper
         if curr_frame.index < len(curr_frame.children) {
-            // expand this node and go deeper
-            curr_node := frame_get_curr_node(curr_frame)
+            curr_ref := frame_get_curr_node(curr_frame)
+
+            #partial switch v in curr_ref {
+            case ^^Expr:
+            } 
             
-            on_visit(walker, curr_node)
+            visitor->visit(curr_ref)
             
             append(&walker.frames, make_ast_frame())
             new_frame := walker_get_top_frame(walker)
-            
-            add_children(&new_frame.children, curr_node)
+            new_frame.children = get_ref_base(curr_ref).children
+
+            //fmt.println("Children of", get_node_type_name(get_ref_base(curr_ref)), "\t", get_ref_base(curr_ref).children)
+            for c in new_frame.children {
+                #partial switch v in c {
+                case ^^Expr: 
+                }
+            }
         }
         else {
             // no children left to traverse, finish up
@@ -91,10 +99,10 @@ walk_visit_and_exit :: proc(root: ^Node, data: any, on_visit: Walker_Action, on_
             
             parent_frame := walker_get_top_frame(walker)
 
-            curr_node := frame_get_curr_node(parent_frame)
+            curr_ref := frame_get_curr_node(parent_frame)
             
             //fmt.println("exit", parent_frame.index+1, "/", len(parent_frame.children))
-            on_exit(walker, curr_node)
+            visitor->leave(curr_ref)
 
             parent_frame.index += 1
         }
@@ -102,19 +110,33 @@ walk_visit_and_exit :: proc(root: ^Node, data: any, on_visit: Walker_Action, on_
 }
 
 
-add_children :: proc(list: ^[dynamic]^Node, n: ^Node) {
+Node_Ref :: union #no_nil {
+    ^^Expr,
+    ^^Pattern,
+    ^^Decl,
+    ^^Type,
+    ^^Match,
+    ^^Fun_Arm,
+    ^^Expr_Field,
+    ^^Pattern_Field,
+    ^^Type_Field,
+    ^^Match_Rule,
+}
+
+
+add_children2 :: proc(list: ^[dynamic]Node_Ref, n: ^Node) {
     switch v in n.node_variant {
     case ^Decl:
         switch d in v.decl_variant {
         case ^Bad_Decl: // none
         case ^Val_Decl:
-            append(list, &d.lhs.base_node)
-            append(list, &d.rhs.base_node)
+            add_single_child(list, &d.lhs, d.lhs)
+            add_single_child(list, &d.rhs, d.rhs)
         case ^Fun_Decl:
             add_node_list(list, d.arms[:])
         case ^Local_Decl:
-            append(list, &d.locals.base_node)
-            append(list, &d.globals.base_node)
+            add_single_child(list, &d.locals, d.locals)
+            add_single_child(list, &d.globals, d.globals)
         case ^Infix_Decl: // none
         case ^Empty_Decl: // none
         case ^Seq_Decl:
@@ -134,42 +156,42 @@ add_children :: proc(list: ^[dynamic]^Node, n: ^Node) {
         case ^Record_Expr:
             add_node_list(list, e.fields[:])
         case ^Let_Expr:
-            append(list, &e.locals.base_node)
-            append(list, &e.result.base_node)
+            add_single_child(list, &e.locals, e.locals)
+            add_single_child(list, &e.result, e.result)
         case ^Appl_Expr:
-            append(list, &e.function.base_node)
+            add_single_child(list, &e.function, e.function)
             add_node_list(list, e.args[:])
         case ^Infix_Chain_Expr:
             add_node_list(list, e.exprs[:])
         case ^Infix_Expr:
-            append(list, &e.left.base_node)
-            append(list, &e.right.base_node)
+            add_single_child(list, &e.left, e.left)
+            add_single_child(list, &e.right, e.right)
         case ^Typed_Expr:
-            append(list, &e.expr.base_node)
-            append(list, &e.type.base_node)
+            add_single_child(list, &e.expr, e.expr)
+            add_single_child(list, &e.type, e.type)
         case ^Andalso_Expr:
-            append(list, &e.left.base_node)
-            append(list, &e.right.base_node)
+            add_single_child(list, &e.left, e.left)
+            add_single_child(list, &e.right, e.right)
         case ^Orelse_Expr:
-            append(list, &e.left.base_node)
-            append(list, &e.right.base_node)
+            add_single_child(list, &e.left, e.left)
+            add_single_child(list, &e.right, e.right)
         case ^Handle_Expr:
-            append(list, &e.expr.base_node)
-            append(list, &e.match.base_node)
+            add_single_child(list, &e.expr, e.expr)
+            add_single_child(list, &e.match, e.match)
         case ^Raise_Expr:
-            append(list, &e.raised.base_node)
+            add_single_child(list, &e.raised, e.raised)
         case ^If_Expr:
-            append(list, &e.condition.base_node)
-            append(list, &e.true_branch.base_node)
-            append(list, &e.false_branch.base_node)
+            add_single_child(list, &e.condition, e.condition)
+            add_single_child(list, &e.true_branch, e.true_branch)
+            add_single_child(list, &e.false_branch, e.false_branch)
         case ^While_Expr:
-            append(list, &e.condition.base_node)
-            append(list, &e.body.base_node)
+            add_single_child(list, &e.condition, e.condition)
+            add_single_child(list, &e.body, e.body)
         case ^Case_Expr:
-            append(list, &e.pattern.base_node)
-            append(list, &e.match.base_node)
+            add_single_child(list, &e.pattern, e.pattern)
+            add_single_child(list, &e.match, e.match)
         case ^Fn_Expr:
-            append(list, &e.match.base_node)
+            add_single_child(list, &e.match, e.match)
         case ^Seq_Expr:
             add_node_list(list, e.exprs[:])
         case:
@@ -181,8 +203,8 @@ add_children :: proc(list: ^[dynamic]^Node, n: ^Node) {
         case ^Literal_Pattern: // none
         case ^Ident_Pattern: // none
         case ^Typed_Pattern:
-            append(list, &p.pattern.base_node)
-            append(list, &p.type.base_node)
+            add_single_child(list, &p.pattern, p.pattern)
+            add_single_child(list, &p.type, p.type)
         case:
         }
 
@@ -197,32 +219,77 @@ add_children :: proc(list: ^[dynamic]^Node, n: ^Node) {
         case ^Tuple_Type:
             add_node_list(list, t.components[:])
         case ^Func_Type:
-            append(list, &t.domain.base_node)
-            append(list, &t.codomain.base_node)
+            add_single_child(list, &t.domain, t.domain)
+            add_single_child(list, &t.codomain, t.codomain)
         }
     
     case ^Node_List:
-        for &n in v.elements {
-            append(list, &n)
-        }
+        //skip this
+        // for &n in v.elements {
+        //     add_single_child(list, &n, n)
+        // }
     case ^Name: // none
     case ^Expr_Field: // none
     case ^Pattern_Field: // none
     case ^Type_Field:
-        append(list, &v.type.base_node)
+        add_single_child(list, &v.type, v.type)
     case ^Match:
         add_node_list(list, v.rules[:])
     case ^Match_Rule:
-        append(list, &v.pattern.base_node)
-        append(list, &v.expr.base_node)
+        add_single_child(list, &v.pattern, v.pattern)
+        add_single_child(list, &v.expr, v.expr)
     case ^Fun_Arm:
         add_node_list(list, v.args[:])
-        append(list, &v.expr.base_node)
+        add_single_child(list, &v.expr, v.expr)
     }
 }
 
-add_node_list :: proc(list: ^[dynamic]^Node, nodes: $T/[]$E) {
-    for n in nodes {
-        append(list, &n.base_node)
+add_node_list :: proc(list: ^[dynamic]Node_Ref, nodes: $T/[]$E) {
+    for &n in nodes {
+        add_single_child(list, &n, &n.base_node)
     }
+}
+
+add_single_child :: proc(list: ^[dynamic]Node_Ref, ref: Node_Ref, node: ^Node) {
+    append(list, ref)
+}
+
+add_refs_from_node_slice :: proc(children: ^[dynamic]Node_Ref, arr: []^$T) {
+    loop: for node in arr {
+        ref: Node_Ref
+
+        switch &n in node.node_variant {
+        case ^Decl: ref = Node_Ref(&n)
+        case ^Expr: ref = Node_Ref(&n)
+        case ^Pattern: ref = Node_Ref(&n)
+        case ^Type: ref = Node_Ref(&n)
+        case ^Node_List: continue loop
+        case ^Name: continue loop
+        case ^Expr_Field: ref = Node_Ref(&n)
+        case ^Pattern_Field: ref = Node_Ref(&n)
+        case ^Type_Field: ref = Node_Ref(&n)
+        case ^Match: ref = Node_Ref(&n)
+        case ^Match_Rule: ref = Node_Ref(&n)
+        case ^Fun_Arm: ref = Node_Ref(&n)
+        }
+
+        append(children, ref)
+    }
+
+}
+
+get_ref_base :: proc(ref: Node_Ref) -> Node {
+    switch r in ref {
+    case ^^Expr: return r^.base_node
+    case ^^Pattern: return r^.base_node
+    case ^^Decl: return r^.base_node
+    case ^^Type: return r^.base_node
+    case ^^Match: return r^.base_node
+    case ^^Fun_Arm: return r^.base_node
+    case ^^Expr_Field: return r^.base_node
+    case ^^Pattern_Field: return r^.base_node
+    case ^^Type_Field: return r^.base_node
+    case ^^Match_Rule: return r^.base_node
+    }
+    panic("invalid Node_Ref type in get_ref_base")
 }

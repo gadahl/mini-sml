@@ -7,7 +7,7 @@ Pattern :: struct {
 }
 
 
-Any_Pattern :: union {
+Any_Pattern :: union #no_nil {
     ^Bad_Pattern,
     ^Wildcard_Pattern,
     ^Literal_Pattern,
@@ -35,6 +35,7 @@ Bad_Pattern :: struct {
 new_bad_pattern :: proc(base: Node) -> ^Bad_Pattern {
     bad := new(Bad_Pattern)
     bad ^= { base_node=base }
+    bad.children = node_make_children()
     connect(&bad.base_pattern, bad)
     return bad
 }
@@ -50,6 +51,7 @@ Literal_Pattern :: struct {
 new_literal_pattern :: proc(value: Literal_Value, base: Node) -> ^Literal_Pattern {
     literal := new(Literal_Pattern)
     literal ^= { base_node=base, value=value }
+    literal.children = node_make_children()
     connect(&literal.base_pattern, literal)
     return literal
 }
@@ -61,6 +63,7 @@ Ident_Pattern :: struct {
 new_ident_pattern :: proc(name: string, base: Node) -> ^Ident_Pattern {
     ident := new(Ident_Pattern)
     ident ^= Ident_Pattern { name=name, base_node=base }
+    ident.children = node_make_children()
     connect(&ident.base_pattern, ident)
     return ident
 }
@@ -72,6 +75,8 @@ List_Pattern :: struct {
 new_list_pattern :: proc(elements: [dynamic]^Pattern, base: Node) -> ^List_Pattern {
     list := new(List_Pattern)
     list ^= List_Pattern { elements=elements, base_node=base }
+    list.children = node_make_children()
+    add_refs_from_node_slice(&list.children, list.elements[:])
     connect(&list.base_pattern, list)
     return list
 }
@@ -83,6 +88,8 @@ Tuple_Pattern :: struct {
 new_tuple_pattern :: proc(elements: [dynamic]^Pattern, base: Node) -> ^Tuple_Pattern {
     tuple := new(Tuple_Pattern)
     tuple ^= Tuple_Pattern { elements=elements, base_node=base }
+    tuple.children = node_make_children()
+    add_refs_from_node_slice(&tuple.children, tuple.elements[:])
     connect(&tuple.base_pattern, tuple)
     return tuple
 }
@@ -95,6 +102,8 @@ Record_Pattern :: struct {
 new_record_pattern :: proc(fields: [dynamic]^Pattern_Field, has_ellipsis: bool, base: Node) -> ^Record_Pattern {
     record := new(Record_Pattern)
     record ^= Record_Pattern { fields=fields, has_ellipsis=has_ellipsis, base_node=base }
+    record.children = node_make_children()
+    add_refs_from_node_slice(&record.children, record.fields[:])
     connect(&record.base_pattern, record)
     return record
 }
@@ -106,6 +115,7 @@ Pattern_Field :: struct {
 new_pattern_field :: proc(label: string, pattern: ^Pattern, base: Node) -> ^Pattern_Field {
     field := new(Pattern_Field)
     field ^= Pattern_Field { label=label, pattern=pattern, base_node=pattern.base_node }
+    field.children = node_make_children(&field.pattern)
     connect(&field.base_node, field)
     return field
 }
@@ -131,6 +141,7 @@ Typed_Pattern :: struct {
 new_typed_pattern :: proc(pattern: ^Pattern, type: ^Type) -> ^Typed_Pattern {
     typed := new(Typed_Pattern)
     typed ^= Typed_Pattern { pattern=pattern, type=type, base_node=pattern.base_node }
+    typed.children = node_make_children(&typed.pattern, &typed.type)
     connect(&typed.base_pattern, typed)
     return typed
 }
@@ -140,4 +151,22 @@ Layered_Pattern :: struct {
     name: string,
     type: ^Type,
     pattern: ^Pattern,
+}
+
+
+get_base_pattern :: proc(variant: Any_Pattern) -> ^Pattern {
+    switch p in variant {
+    case ^Bad_Pattern: return &p.base_pattern
+    case ^Wildcard_Pattern: return &p.base_pattern
+    case ^Literal_Pattern: return &p.base_pattern
+    case ^Ident_Pattern: return &p.base_pattern
+    case ^List_Pattern: return &p.base_pattern
+    case ^Tuple_Pattern: return &p.base_pattern
+    case ^Record_Pattern: return &p.base_pattern
+    case ^Constructed_Pattern: return &p.base_pattern
+    case ^Infix_Pattern: return &p.base_pattern
+    case ^Typed_Pattern: return &p.base_pattern
+    case ^Layered_Pattern: return &p.base_pattern
+    }
+    return nil
 }
