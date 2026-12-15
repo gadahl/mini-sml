@@ -55,20 +55,20 @@ visit_desugar :: proc(visitor: ^Visitor, ref: Node_Ref) {
         #partial switch x in n.expr_variant {
         case ^Label_Expr:   new_node_maybe = rewrite_label(x)
         case ^Tuple_Expr:   new_node_maybe = rewrite_tuple(x)
-        case ^List_Expr: // todo: `[a,b,c]` --> `a :: b :: c :: nil`
-        case ^Infix_Expr: // todo: rewrite as regular function application?
+        case ^List_Expr:    // todo: `[a,b,c]` --> `a :: b :: c :: nil`
+        case ^Infix_Expr:   // todo: rewrite as regular function application?
         case ^Andalso_Expr: // rewrite as `if` expr
-        case ^Orelse_Expr: // rewrite as `if` expr
+        case ^Orelse_Expr:  // rewrite as `if` expr
         case ^If_Expr:      new_node_maybe = rewrite_if(x)
         case ^While_Expr:   new_node_maybe = rewrite_while(x)
         case ^Case_Expr:    new_node_maybe = rewrite_case(x)
-        case ^Seq_Expr: // `(e1; ...; en; e)` --> `case e1 of (_) => ... => case en of (_) => e`
+        case ^Seq_Expr:     new_node_maybe = rewrite_seq(x)
         case: return
         }
     
     case ^Pattern: 
         #partial switch x in n.pattern_variant {
-        case ^List_Pattern: // todo: `[a,b,c]` --> `a :: b :: c :: nil`
+        case ^List_Pattern:  // todo: `[a,b,c]` --> `a :: b :: c :: nil`
         case ^Tuple_Pattern: // `(a1, a2, ..., an)` --> `{1: a1, 2: a2, ..., n: an}`
         case ^Infix_Pattern: // todo: rewrite as regular constructor?
         case: return
@@ -137,7 +137,7 @@ rewrite_while :: proc(while_expr: ^While_Expr) -> ^Let_Expr {
     pair := new_seq_expr(exprs, exprs[0].base_node)
 
     // if c then _ else ()
-    if_expr := new_if_expr(while_expr.condition, appl1, new_empty_tuple_expr(Node{}))
+    if_expr := new_if_expr(while_expr.condition, pair, new_empty_tuple_expr(Node{}))
 
     // fn () => _
     rule := new_match_rule(new_empty_tuple_pattern(Node{}), if_expr)
@@ -169,4 +169,20 @@ rewrite_case :: proc(case_expr: ^Case_Expr) -> ^Appl_Expr {
     args[0] = case_expr.expr
     appl := new_appl_expr(fn, args)
     return appl
+}
+
+// `(e1; ...; en; e)` --> `case e1 of (_) => ... => case en of (_) => e`
+rewrite_seq :: proc(seq: ^Seq_Expr) -> ^Expr {
+
+    inner_expr := seq.exprs[len(seq.exprs)-1]
+    
+    for i := len(seq.exprs)-2; i >= 0; i -= 1 {
+        next_expr := seq.exprs[i]
+        rules := make([dynamic]^Match_Rule, 1)
+        rules[0] = new_match_rule(new_ident_pattern("$_", Node{}), inner_expr)
+        match := new_match(rules)
+        case_expr := new_case_expr(next_expr, match)
+        inner_expr = case_expr
+    }
+    return inner_expr
 }
