@@ -7,7 +7,7 @@ import "../ast"
 
 
 main :: proc() {
-    test_composite_pattern_parsing()
+    test_fun_decl_parsing()
 }
 
 test_recursive_infix_parsing :: proc() {
@@ -102,6 +102,8 @@ test_infix_decl_parsing :: proc() {
 
 test_fun_decl_parsing :: proc() {
     script := `
+    infix 5 + -;
+    infix 6 * /;
     fun f a b = a + b + a*b;
     fun g x = f x 2;
     fun h 0 = 1

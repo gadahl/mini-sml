@@ -38,16 +38,7 @@ visit_desugar :: proc(visitor: ^Visitor, ref: Node_Ref) {
     
     case ^Decl:
         #partial switch x in n.decl_variant {
-        case ^Fun_Decl: 
-            /* 
-            `fun f a 1 = x 
-              | f a b = y`
-            -->
-            `val rec f = fn $1 => fn $2 => 
-                case ($1, $2) of 
-                  (a, 1) => x
-                | (a, b) => y`
-            */
+        case ^Fun_Decl: new_node_maybe = rewrite_fun(x)
         case: return
         }
     
@@ -203,4 +194,51 @@ rewrite_tuple_type :: proc(tuple: ^Tuple_Type) -> ^Record_Type {
         fields[i] = new_type_field(fmt.tprintf("%d", i+1), e)
     }
     return new_record_type(fields, tuple.base_node)
+}
+
+/* 
+`fun f a 1 = x 
+    | f a b = y`
+-->
+`val rec f = fn $1 => fn $2 => 
+    case ($1, $2) of 
+        (a, 1) => x
+    | (a, b) => y`
+*/
+rewrite_fun :: proc(fun_decl: ^Fun_Decl) -> ^Val_Decl {
+    num_args := len(fun_decl.arms[0].args)
+
+    // ($1, $2)
+    idents := make([dynamic]^Expr)
+    for i in 0..<num_args {
+        append(&idents, new_ident_expr(fmt.tprintf("$%d",i+1), Node{}))
+    }
+    tuple := new_tuple_expr(idents, idents[0].base_node)
+
+    // (a, 1) => x | (a, b) => y
+    rules := make([dynamic]^Match_Rule)
+    for arm in fun_decl.arms {
+        tuple_pattern := new_tuple_pattern(arm.args, arm.args[0])
+        rule := new_match_rule(tuple_pattern, arm.expr)
+        append(&rules, rule)
+    }
+    match := new_match(rules)
+
+    // case _ of _ 
+    case_expr := new_case_expr(tuple, match)
+
+    // fn $1 => fn $2 => _
+    inner_expr := &case_expr.base_expr
+    for i := num_args-1; i >= 0; i -= 1 {
+        id_pattern := new_ident_pattern(fmt.tprintf("$%d", i+1), Node{})
+        rules := make([dynamic]^Match_Rule, 1)
+        rules[0] = new_match_rule(id_pattern, inner_expr)
+        fn_expr := new_fn_expr(new_match(rules))
+        inner_expr = fn_expr
+    }
+    
+    // val rec f = _
+    ident := new_ident_pattern(fun_decl.arms[0].name, Node{})
+    val_decl := new_val_decl(true, ident, inner_expr, Node{})
+    return val_decl
 }
