@@ -110,6 +110,13 @@ new_tuple_expr :: proc(elements: [dynamic]^Expr, base: Node) -> ^Tuple_Expr {
     connect(&tuple.base_expr, tuple)
     return tuple
 }
+new_empty_tuple_expr :: proc(base: Node) -> ^Tuple_Expr {
+    tuple := new(Tuple_Expr)
+    tuple ^= Tuple_Expr { elements=make([dynamic]^Expr, 0), base_node=base }
+    tuple.children = node_make_children()
+    connect(&tuple.base_expr, tuple)
+    return tuple
+}
 
 Record_Expr :: struct {
     using base_expr: Expr,

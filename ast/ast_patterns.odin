@@ -93,6 +93,13 @@ new_tuple_pattern :: proc(elements: [dynamic]^Pattern, base: Node) -> ^Tuple_Pat
     connect(&tuple.base_pattern, tuple)
     return tuple
 }
+new_empty_tuple_pattern :: proc(base: Node) -> ^Tuple_Pattern {
+    tuple := new(Tuple_Pattern)
+    tuple ^= Tuple_Pattern { elements=make([dynamic]^Pattern, 0), base_node=base }
+    tuple.children = node_make_children()
+    connect(&tuple.base_pattern, tuple)
+    return tuple
+}
 
 Record_Pattern :: struct {
     using base_pattern: Pattern,

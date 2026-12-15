@@ -355,14 +355,14 @@ code_from_ast_with_builder :: proc(b: ^str.Builder, n: Node, indent: int) {
                 code_from_ast_with_builder(b, d.arms[0], indent+1)
             }
             else {
-                code_from_array_node(b, "fun   ", d.arms[:], fmt.tprintf("\n%s   | ", spaces), "", indent+1)
+                code_from_array_node(b, "fun   ", d.arms[:], fmt.tprintf("\n%s   | ", spaces), "", indent)
             }
         case ^Local_Decl:
             fmt.sbprint(b, "local ")
             code_from_ast_with_builder(b, d.locals, indent+1)
-            fmt.sbprintf(b, "%sin ", spaces)
+            fmt.sbprintf(b, "\n%sin ", spaces)
             code_from_ast_with_builder(b, d.globals, indent+1)
-            fmt.sbprintf(b, "%send", spaces)
+            fmt.sbprintf(b, "\n%send", spaces)
         case ^Infix_Decl:
             fmt.sbprintf(b, "infix%s ", d.is_right_assoc ? "r" : "")
             if d.snugness != 0 do fmt.sbprintf(b, "%d ", d.snugness)
@@ -398,9 +398,9 @@ code_from_ast_with_builder :: proc(b: ^str.Builder, n: Node, indent: int) {
         case ^Let_Expr:
             fmt.sbprint(b, "let ")
             code_from_ast_with_builder(b, e.locals, indent+1)
-            fmt.sbprintf(b, "%sin ", spaces)
+            fmt.sbprintf(b, "\n%sin ", spaces)
             code_from_ast_with_builder(b, e.result, indent+1)
-            fmt.sbprintf(b, "%send", spaces)
+            fmt.sbprintf(b, "\n%send", spaces)
         case ^Appl_Expr:
             code_from_ast_with_builder(b, e.function, indent)
             for arg in e.args {

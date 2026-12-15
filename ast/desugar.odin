@@ -60,8 +60,8 @@ visit_desugar :: proc(visitor: ^Visitor, ref: Node_Ref) {
         case ^Andalso_Expr: // rewrite as `if` expr
         case ^Orelse_Expr: // rewrite as `if` expr
         case ^If_Expr:      new_node_maybe = rewrite_if(x)
-        case ^While_Expr: // `while c do e` => `let val rec $1 = fn () => if c then (e; $1 ()) else () in $1 () end`
-        case ^Case_Expr:    //new_node_maybe = rewrite_case(x)
+        case ^While_Expr:   new_node_maybe = rewrite_while(x)
+        case ^Case_Expr:    new_node_maybe = rewrite_case(x)
         case ^Seq_Expr: // `(e1; ...; en; e)` --> `case e1 of (_) => ... => case en of (_) => e`
         case: return
         }
@@ -123,11 +123,50 @@ rewrite_if :: proc(if_expr: ^If_Expr) -> ^Case_Expr {
     return case_expr
 }
 
+// `while c do e` => `let val rec $1 = fn () => if c then (e; $1 ()) else () in $1 () end`
+rewrite_while :: proc(while_expr: ^While_Expr) -> ^Let_Expr {
+    // $1 ()
+    args1 := make([dynamic]^Expr, 1)
+    args1[0] = new_empty_tuple_expr(Node{})
+    appl1 := new_appl_expr(new_ident_expr("$1", Node{}), args1)
+
+    // (e; _)
+    exprs := make([dynamic]^Expr, 2)
+    exprs[0] = while_expr.body
+    exprs[1] = appl1
+    pair := new_seq_expr(exprs, exprs[0].base_node)
+
+    // if c then _ else ()
+    if_expr := new_if_expr(while_expr.condition, appl1, new_empty_tuple_expr(Node{}))
+
+    // fn () => _
+    rule := new_match_rule(new_empty_tuple_pattern(Node{}), if_expr)
+    rules := make([dynamic]^Match_Rule, 1)
+    rules[0] = rule
+    match := new_match(rules)
+    fn := new_fn_expr(match)
+
+    // val rec $1 = _
+    val_decl := new_val_decl(true, new_ident_pattern("$1", Node{}), fn, fn.base_node)
+    decls := make([dynamic]^Decl, 1)
+    decls[0] = val_decl
+    seq_decl := new_seq_decl(decls, val_decl.base_node)
+
+    // $1 ()
+    args2 := make([dynamic]^Expr, 1)
+    args2[0] = new_empty_tuple_expr(Node{})
+    appl2 := new_appl_expr(new_ident_expr("$1", Node{}), args2)
+
+    // let _ in _ end
+    let_expr := new_let_expr(seq_decl, appl2)
+    return let_expr
+}
+
 // `case e of match` --> `(fn match) (e)`
-// rewrite_case :: proc(case_expr: ^Case_Expr) -> ^Fn_Expr {
-//     rules := make([dynamic]^Match_Rule, 1)
-//     rules[0] = new_match_rule(record_pattern, new_ident_expr("$1", Node{}))
-//     match := new_match(rules)
-//     fn := new_fn_expr(match)
-//     return fn
-// }
+rewrite_case :: proc(case_expr: ^Case_Expr) -> ^Appl_Expr {
+    fn := new_fn_expr(case_expr.match)
+    args := make([dynamic]^Expr, 1)
+    args[0] = case_expr.expr
+    appl := new_appl_expr(fn, args)
+    return appl
+}

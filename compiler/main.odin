@@ -7,7 +7,7 @@ import "../ast"
 
 
 main :: proc() {
-    test_if_parsing()
+    test_while_case_parsing()
 }
 
 test_recursive_infix_parsing :: proc() {
