@@ -163,7 +163,7 @@ print_tree :: proc(n: Node, indent: int = 0) {
         case ^Record_Type:
             print_arr_node("Record_Type", t.fields[:], indent)
         case ^Tuple_Type:
-            print_arr_node("Tuple_Type", t.components[:], indent)
+            print_arr_node("Tuple_Type", t.elements[:], indent)
         case ^Func_Type:
             fmt.printfln("%sFunc_Type: ", spaces)
             fmt.printfln("%s  domain=", spaces)
@@ -517,7 +517,7 @@ code_from_ast_with_builder :: proc(b: ^str.Builder, n: Node, indent: int) {
         case ^Record_Type:
             code_from_array_node(b, "{ ", t.fields[:], ", ", " }", indent+1)
         case ^Tuple_Type:
-            code_from_array_node(b, "", t.components[:], " * ", "", indent+1)
+            code_from_array_node(b, "", t.elements[:], " * ", "", indent+1)
         case ^Func_Type:
             code_from_ast_with_builder(b, t.domain, indent)
             fmt.sbprint(b, " -> ")

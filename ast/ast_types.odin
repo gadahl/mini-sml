@@ -55,15 +55,30 @@ Record_Type :: struct {
     using base_type: Type,
     fields: [dynamic]^Type_Field,
 }
+new_record_type :: proc(fields: [dynamic]^Type_Field, base: Node) -> ^Record_Type {
+    record := new(Record_Type)
+    record ^= Record_Type { fields=fields, base_node=base }
+    record.children = node_make_children()
+    add_refs_from_node_slice(&record.children, record.fields[:])
+    connect(&record.base_type, record)
+    return record
+}
 Type_Field :: struct {
     using base_node: Node,
     label: string,
     type: ^Type,
 }
+new_type_field :: proc(label: string, type: ^Type) -> ^Type_Field {
+    field := new(Type_Field)
+    field ^= Type_Field { label=label, type=type, base_node=type.base_node }
+    field.children = node_make_children(&field.type)
+    connect(&field.base_node, field)
+    return field
+}
 
 Tuple_Type :: struct {
     using base_type: Type,
-    components: [dynamic]^Type,
+    elements: [dynamic]^Type,
 }
 
 Func_Type :: struct {

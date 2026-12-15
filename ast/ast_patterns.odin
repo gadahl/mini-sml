@@ -119,7 +119,7 @@ Pattern_Field :: struct {
     label: string,
     pattern: ^Pattern,
 }
-new_pattern_field :: proc(label: string, pattern: ^Pattern, base: Node) -> ^Pattern_Field {
+new_pattern_field :: proc(label: string, pattern: ^Pattern) -> ^Pattern_Field {
     field := new(Pattern_Field)
     field ^= Pattern_Field { label=label, pattern=pattern, base_node=pattern.base_node }
     field.children = node_make_children(&field.pattern)

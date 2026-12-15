@@ -217,7 +217,7 @@ add_children2 :: proc(list: ^[dynamic]Node_Ref, n: ^Node) {
         case ^Record_Type:
             add_node_list(list, t.fields[:])
         case ^Tuple_Type:
-            add_node_list(list, t.components[:])
+            add_node_list(list, t.elements[:])
         case ^Func_Type:
             add_single_child(list, &t.domain, t.domain)
             add_single_child(list, &t.codomain, t.codomain)

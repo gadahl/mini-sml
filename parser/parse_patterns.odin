@@ -180,5 +180,5 @@ parse_pattern_field :: proc(parser: ^Parser) -> (out: ^ast.Pattern_Field, out_er
         pattern = ast.new_ident_pattern(name, ast.Node{})
     }
     
-    return ast.new_pattern_field(name, pattern, pattern.base_node), nil
+    return ast.new_pattern_field(name, pattern), nil
 }

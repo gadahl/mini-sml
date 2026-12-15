@@ -54,7 +54,7 @@ visit_desugar :: proc(visitor: ^Visitor, ref: Node_Ref) {
     case ^Expr:
         #partial switch x in n.expr_variant {
         case ^Label_Expr:   new_node_maybe = rewrite_label(x)
-        case ^Tuple_Expr:   new_node_maybe = rewrite_tuple(x)
+        case ^Tuple_Expr:   new_node_maybe = rewrite_tuple_expr(x)
         case ^List_Expr:    // todo: `[a,b,c]` --> `a :: b :: c :: nil`
         case ^Infix_Expr:   // todo: rewrite as regular function application?
         case ^Andalso_Expr: // rewrite as `if` expr
@@ -69,14 +69,14 @@ visit_desugar :: proc(visitor: ^Visitor, ref: Node_Ref) {
     case ^Pattern: 
         #partial switch x in n.pattern_variant {
         case ^List_Pattern:  // todo: `[a,b,c]` --> `a :: b :: c :: nil`
-        case ^Tuple_Pattern: // `(a1, a2, ..., an)` --> `{1: a1, 2: a2, ..., n: an}`
+        case ^Tuple_Pattern: new_node_maybe = rewrite_tuple_pattern(x)
         case ^Infix_Pattern: // todo: rewrite as regular constructor?
         case: return
         }
 
     case ^Type:
         #partial switch x in n.type_variant {
-        case ^Tuple_Type: // `a1 * a2 * ... * an` --> `{1: a1, 2: a2, ..., n: an}`
+        case ^Tuple_Type: new_node_maybe = rewrite_tuple_type(x)
         case: return
         }
     case: return
@@ -93,7 +93,7 @@ visit_desugar :: proc(visitor: ^Visitor, ref: Node_Ref) {
 }
 
 // `(a1, a2, ..., an)` --> `{1: a1, 2: a2, ..., n: an}`
-rewrite_tuple :: proc(tuple: ^Tuple_Expr) -> ^Record_Expr {
+rewrite_tuple_expr :: proc(tuple: ^Tuple_Expr) -> ^Record_Expr {
     fields := make([dynamic]^Expr_Field, len(tuple.elements))
     for e, i in tuple.elements {
         fields[i] = new_expr_field(fmt.tprintf("%d", i+1), e)
@@ -104,7 +104,7 @@ rewrite_tuple :: proc(tuple: ^Tuple_Expr) -> ^Record_Expr {
 // `# lab` --> `fn {lab=$1, ...} --> $1`
 rewrite_label :: proc(label: ^Label_Expr) -> ^Fn_Expr {
     fields := make([dynamic]^Pattern_Field, 1)
-    fields[0] = new_pattern_field(label.label, new_ident_pattern("$1", Node{}), Node{})
+    fields[0] = new_pattern_field(label.label, new_ident_pattern("$1", Node{}))
     record_pattern := new_record_pattern(fields, true, fields[0])
     rules := make([dynamic]^Match_Rule, 1)
     rules[0] = new_match_rule(record_pattern, new_ident_expr("$1", Node{}))
@@ -123,7 +123,7 @@ rewrite_if :: proc(if_expr: ^If_Expr) -> ^Case_Expr {
     return case_expr
 }
 
-// `while c do e` => `let val rec $1 = fn () => if c then (e; $1 ()) else () in $1 () end`
+// `while c do e` --> `let val rec $1 = fn () => if c then (e; $1 ()) else () in $1 () end`
 rewrite_while :: proc(while_expr: ^While_Expr) -> ^Let_Expr {
     // $1 ()
     args1 := make([dynamic]^Expr, 1)
@@ -185,4 +185,22 @@ rewrite_seq :: proc(seq: ^Seq_Expr) -> ^Expr {
         inner_expr = case_expr
     }
     return inner_expr
+}
+
+// `(a1, a2, ..., an)` --> `{1: a1, 2: a2, ..., n: an}`
+rewrite_tuple_pattern :: proc(tuple: ^Tuple_Pattern) -> ^Record_Pattern {
+    fields := make([dynamic]^Pattern_Field, len(tuple.elements))
+    for e, i in tuple.elements {
+        fields[i] = new_pattern_field(fmt.tprintf("%d", i+1), e)
+    }
+    return new_record_pattern(fields, false, tuple.base_node)
+}
+
+// `a1 * a2 * ... * an` --> `{1: a1, 2: a2, ..., n: an}`
+rewrite_tuple_type :: proc(tuple: ^Tuple_Type) -> ^Record_Type {
+    fields := make([dynamic]^Type_Field, len(tuple.elements))
+    for e, i in tuple.elements {
+        fields[i] = new_type_field(fmt.tprintf("%d", i+1), e)
+    }
+    return new_record_type(fields, tuple.base_node)
 }
