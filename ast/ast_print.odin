@@ -27,10 +27,10 @@ print_tree :: proc(n: Node, indent: int = 0) {
             fmt.printfln("%s  names=%v", spaces, d.names)
         case ^Empty_Decl:
             fmt.printfln("%s%T", spaces, d^)
-        case ^Seq_Decl:
-            print_arr_node("Seq_Decl", d.decls[:], indent)
         }
-    
+    case ^Scope:
+        print_arr_node("Seq_Decl", v.decls[:], indent)
+
     case ^Expr:
         switch e in v.expr_variant {
         case ^Bad_Expr:
@@ -49,7 +49,7 @@ print_tree :: proc(n: Node, indent: int = 0) {
             print_arr_node("Record_Expr", e.fields[:], indent)
         case ^Let_Expr:
             fmt.printfln("%s%T: ", spaces, e^)
-            print_tree(e.locals, indent+1)
+            print_tree(e.scope, indent+1)
             fmt.printfln("%s  expr=", spaces)
             print_tree(e.result, indent+2)
         case ^Appl_Expr:
@@ -172,8 +172,6 @@ print_tree :: proc(n: Node, indent: int = 0) {
             print_tree(t.codomain, indent+2)
         }
     
-    case ^Node_List:
-        print_arr_node("Node_List", v.elements[:], indent)
     case ^Name:
         fmt.printfln("%sName: `%s`, is_symbolic=%b", spaces, v.name, v.is_symbolic)
     case ^Expr_Field:
@@ -261,9 +259,9 @@ get_node_type_name :: proc(node: Node) -> string {
         case ^Local_Decl: return "Local_Decl"
         case ^Infix_Decl: return "Infix_Decl"
         case ^Empty_Decl: return "Empty_Decl"
-        case ^Seq_Decl: return "Seq_Decl"
         case: return "unknown Decl"
         }
+    case ^Scope: return "Scope"
     case ^Expr:
         switch e in n.expr_variant {
         case ^Bad_Expr: return "Bad_Expr"
@@ -314,7 +312,6 @@ get_node_type_name :: proc(node: Node) -> string {
         case ^Func_Type: return "Func_Type"
         case: return "unknown Type"
         }
-    case ^Node_List: return "Node_List"
     case ^Name: return "Name"
     case ^Expr_Field: return "Expr_Field"
     case ^Pattern_Field: return "Pattern_Field"
@@ -371,9 +368,9 @@ code_from_ast_with_builder :: proc(b: ^str.Builder, n: Node, indent: int) {
             }
         case ^Empty_Decl:
             fmt.sbprint(b, "<Empty_Decl>")
-        case ^Seq_Decl:
-            code_from_array_node(b, "", d.decls[:], fmt.tprintf(";\n%s", spaces), "", indent+1)
         }
+    case ^Scope:
+        code_from_array_node(b, "", v.decls[:], fmt.tprintf(";\n%s", spaces), "", indent+1)
     
     case ^Expr:
         switch e in v.expr_variant {
@@ -397,7 +394,7 @@ code_from_ast_with_builder :: proc(b: ^str.Builder, n: Node, indent: int) {
             code_from_array_node(b, "{ ", e.fields[:], ", ", " }", indent)
         case ^Let_Expr:
             fmt.sbprint(b, "let ")
-            code_from_ast_with_builder(b, e.locals, indent+1)
+            code_from_ast_with_builder(b, e.scope, indent+1)
             fmt.sbprintf(b, "\n%sin ", spaces)
             code_from_ast_with_builder(b, e.result, indent+1)
             fmt.sbprintf(b, "\n%send", spaces)
@@ -524,8 +521,6 @@ code_from_ast_with_builder :: proc(b: ^str.Builder, n: Node, indent: int) {
             code_from_ast_with_builder(b, t.codomain, indent)
         }
     
-    case ^Node_List:
-        code_from_array_node(b, "nodelist{", v.elements[:], ", ", "}", indent+1)
     case ^Name:
         fmt.sbprintf(b, "name{%s}", v.name)
     case ^Expr_Field:

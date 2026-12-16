@@ -141,7 +141,7 @@ rewrite_while :: proc(while_expr: ^While_Expr) -> ^Let_Expr {
     val_decl := new_val_decl(true, new_ident_pattern("$1", Node{}), fn, fn.base_node)
     decls := make([dynamic]^Decl, 1)
     decls[0] = val_decl
-    seq_decl := new_seq_decl(decls, val_decl.base_node)
+    seq_decl := new_scope(decls, val_decl.base_node)
 
     // $1 ()
     args2 := make([dynamic]^Expr, 1)

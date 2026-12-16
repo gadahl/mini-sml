@@ -1,5 +1,7 @@
 package ast
 
+import "../env"
+Env :: env.Env
 
 Node :: struct {
     offset: int, // starting at 0
@@ -20,7 +22,7 @@ Any_Node :: union {
     ^Expr,
     ^Pattern,
     ^Type,
-    ^Node_List,
+    ^Scope,
     ^Name,
     ^Expr_Field,
     ^Pattern_Field,
@@ -42,9 +44,19 @@ connect :: proc {
 }
 
 
-Node_List :: struct {
-    using base_node: Node, 
-    elements: [dynamic]Node,
+
+
+Scope :: struct {
+    using base_node: Node,
+    decls: [dynamic]^Decl
+}
+new_scope :: proc(decls: [dynamic]^Decl, base: Node) -> ^Scope {
+    scope := new(Scope)
+    scope ^= Scope { decls=decls, base_node=base }
+    scope.children = node_make_children()
+    add_refs_from_node_slice(&scope.children, scope.decls[:])
+    connect(&scope.base_node, scope)
+    return scope
 }
 
 Name :: struct {
@@ -93,10 +105,10 @@ new_match_rule :: proc(pattern: ^Pattern, expr: ^Expr) -> ^Match_Rule {
 get_base_node :: proc(variant: Any_Node) -> ^Node {
     switch n in variant {
     case ^Decl: return &n.base_node
+    case ^Scope: return &n.base_node
     case ^Expr: return &n.base_node
     case ^Pattern: return &n.base_node
     case ^Type: return &n.base_node
-    case ^Node_List: return &n.base_node
     case ^Name: return &n.base_node
     case ^Expr_Field: return &n.base_node
     case ^Pattern_Field: return &n.base_node
@@ -113,6 +125,7 @@ replace_node_at_ref :: proc(ref: Node_Ref, new: ^Node) -> bool {
     case ^^Expr:          if v, ok := new.node_variant.(^Expr);          ok { r^ = v; return true }
     case ^^Pattern:       if v, ok := new.node_variant.(^Pattern);       ok { r^ = v; return true }
     case ^^Decl:          if v, ok := new.node_variant.(^Decl);          ok { r^ = v; return true }
+    case ^^Scope:         if v, ok := new.node_variant.(^Scope);         ok { r^ = v; return true }
     case ^^Type:          if v, ok := new.node_variant.(^Type);          ok { r^ = v; return true }
     case ^^Match:         if v, ok := new.node_variant.(^Match);         ok { r^ = v; return true }
     case ^^Fun_Arm:       if v, ok := new.node_variant.(^Fun_Arm);       ok { r^ = v; return true }

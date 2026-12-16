@@ -57,14 +57,14 @@ new_temp_err :: proc(parser: ^Parser, message: string) -> ^ParseErr {
 }
 
 
-parse_program :: proc(ts: []lexer.Token) -> (^ast.Seq_Decl, ^ParseErr) {
+parse_program :: proc(ts: []lexer.Token) -> (^ast.Scope, ^ParseErr) {
 
     free_all(context.temp_allocator)
 
     parser := parser_make(ts)
     defer parser_delete(&parser)
 
-    result, temp_err := parse_decls(&parser)
+    result, temp_err := parse_scope(&parser)
     if temp_err != nil {
         err := new(ParseErr)
         err.message = str.clone(temp_err.message)

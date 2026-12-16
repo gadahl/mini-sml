@@ -114,6 +114,7 @@ Node_Ref :: union #no_nil {
     ^^Expr,
     ^^Pattern,
     ^^Decl,
+    ^^Scope,
     ^^Type,
     ^^Match,
     ^^Fun_Arm,
@@ -139,9 +140,9 @@ add_children2 :: proc(list: ^[dynamic]Node_Ref, n: ^Node) {
             add_single_child(list, &d.globals, d.globals)
         case ^Infix_Decl: // none
         case ^Empty_Decl: // none
-        case ^Seq_Decl:
-            add_node_list(list, d.decls[:])
         }
+    case ^Scope:
+        add_node_list(list, v.decls[:])
     
     case ^Expr:
         switch e in v.expr_variant {
@@ -156,7 +157,7 @@ add_children2 :: proc(list: ^[dynamic]Node_Ref, n: ^Node) {
         case ^Record_Expr:
             add_node_list(list, e.fields[:])
         case ^Let_Expr:
-            add_single_child(list, &e.locals, e.locals)
+            add_single_child(list, &e.scope, e.scope)
             add_single_child(list, &e.result, e.result)
         case ^Appl_Expr:
             add_single_child(list, &e.function, e.function)
@@ -223,11 +224,6 @@ add_children2 :: proc(list: ^[dynamic]Node_Ref, n: ^Node) {
             add_single_child(list, &t.codomain, t.codomain)
         }
     
-    case ^Node_List:
-        //skip this
-        // for &n in v.elements {
-        //     add_single_child(list, &n, n)
-        // }
     case ^Name: // none
     case ^Expr_Field: // none
     case ^Pattern_Field: // none
@@ -260,10 +256,10 @@ add_refs_from_node_slice :: proc(children: ^[dynamic]Node_Ref, arr: []^$T) {
 
         switch &n in node.node_variant {
         case ^Decl: ref = Node_Ref(&n)
+        case ^Scope: ref = Node_Ref(&n)
         case ^Expr: ref = Node_Ref(&n)
         case ^Pattern: ref = Node_Ref(&n)
         case ^Type: ref = Node_Ref(&n)
-        case ^Node_List: continue loop
         case ^Name: continue loop
         case ^Expr_Field: ref = Node_Ref(&n)
         case ^Pattern_Field: ref = Node_Ref(&n)
@@ -283,6 +279,7 @@ get_ref_base :: proc(ref: Node_Ref) -> Node {
     case ^^Expr: return r^.base_node
     case ^^Pattern: return r^.base_node
     case ^^Decl: return r^.base_node
+    case ^^Scope: return r^.base_node
     case ^^Type: return r^.base_node
     case ^^Match: return r^.base_node
     case ^^Fun_Arm: return r^.base_node

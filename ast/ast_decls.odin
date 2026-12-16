@@ -13,7 +13,6 @@ Any_Decl :: union #no_nil {
     ^Local_Decl,
     ^Infix_Decl,
     ^Empty_Decl,
-    ^Seq_Decl,
 }
 
 connect_decl :: proc(base: ^Decl, variant: Any_Decl) {
@@ -79,10 +78,10 @@ new_fun_arm :: proc(name: string, args: [dynamic]^Pattern, expr: ^Expr) -> ^Fun_
 
 Local_Decl :: struct {
     using base_decl: Decl,
-    locals: ^Decl,
-    globals: ^Decl,
+    locals: ^Scope,
+    globals: ^Scope,
 }
-new_local_decl :: proc(locals: ^Decl, globals: ^Decl, base: Node) -> ^Local_Decl {
+new_local_decl :: proc(locals: ^Scope, globals: ^Scope, base: Node) -> ^Local_Decl {
     local_decl := new(Local_Decl)
     local_decl ^= Local_Decl { locals=locals, globals=globals, base_node=base }
     local_decl.children = node_make_children(&local_decl.locals, &local_decl.globals)
@@ -115,19 +114,6 @@ new_empty_decl :: proc(base: Node) -> ^Empty_Decl {
     return empty_decl
 }
 
-Seq_Decl :: struct {
-    using base_decl: Decl,
-    decls: [dynamic]^Decl,
-}
-new_seq_decl :: proc(decls: [dynamic]^Decl, base: Node) -> ^Seq_Decl {
-    seq_decl := new(Seq_Decl)
-    seq_decl ^= Seq_Decl { decls=decls, base_node=base }
-    seq_decl.children = node_make_children()
-    add_refs_from_node_slice(&seq_decl.children, seq_decl.decls[:])
-    connect(&seq_decl.base_decl, seq_decl)
-    return seq_decl
-}
-
 
 get_base_decl :: proc(variant: Any_Decl) -> ^Decl {
     switch d in variant {
@@ -137,7 +123,6 @@ get_base_decl :: proc(variant: Any_Decl) -> ^Decl {
     case ^Local_Decl: return &d.base_decl
     case ^Infix_Decl: return &d.base_decl
     case ^Empty_Decl: return &d.base_decl
-    case ^Seq_Decl: return &d.base_decl
     }
     return nil
 }

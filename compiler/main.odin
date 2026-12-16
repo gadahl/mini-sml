@@ -186,7 +186,7 @@ test_script :: proc(script: ^string) {
     // fmt.println()
 
     fmt.println("--> Rewriting Infix Chains...")
-    ast.walk_infix(&tree.base_decl)
+    ast.walk_infix(tree.base_node)
     fmt.println()
 
     fmt.println("--> AST with infix chains rewritten:")
@@ -195,7 +195,7 @@ test_script :: proc(script: ^string) {
     fmt.println()
 
     fmt.println("--> Desugaring...")
-    ast.walk_desugar(&tree.base_decl)
+    ast.walk_desugar(tree.base_node)
     fmt.println()
 
     fmt.println("--> AST after desugaring:")

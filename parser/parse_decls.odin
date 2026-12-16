@@ -6,7 +6,7 @@ import "../lexer"
 import "../ast"
 
 
-parse_decls :: proc(parser: ^Parser) -> (out: ^ast.Seq_Decl, out_err: ^ParseErr) {
+parse_scope :: proc(parser: ^Parser) -> (out: ^ast.Scope, out_err: ^ParseErr) {
     parser_mark(parser)
     defer { if out_err == nil { parser_pop(parser) } else { parser_rewind(parser) } }
     
@@ -34,7 +34,7 @@ parse_decls :: proc(parser: ^Parser) -> (out: ^ast.Seq_Decl, out_err: ^ParseErr)
         return nil, err
     }
     
-    return ast.new_seq_decl(decl_list, first.base_node), nil
+    return ast.new_scope(decl_list, first.base_node), nil
 }
 
 parse_decl :: proc(parser: ^Parser) -> (out: ^ast.Decl, out_err: ^ParseErr) {
@@ -67,7 +67,7 @@ parse_decl :: proc(parser: ^Parser) -> (out: ^ast.Decl, out_err: ^ParseErr) {
     }
     else if err = parse_keyword(parser, "local"); err == nil {
         // must parse: DECLS `in` DECLS `end`
-        return nil, new_temp_err(parser, "unimplemented decl")
+        return nil, new_temp_err(parser, "The `local` keyword is not yet implemented.")
     }
     else if err = parse_keyword(parser, "infix"); err == nil {
         return parse_infix_details(parser, false)

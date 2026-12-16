@@ -300,8 +300,8 @@ parse_atomic_expr :: proc(parser: ^Parser) -> (out: ^ast.Expr, out_err: ^ParseEr
     if err := parse_keyword(parser, "let"); err == nil {
         // let <decls> in <exprs> end
         
-        decls, decls_err := parse_decls(parser)
-        if decls_err != nil do return nil, decls_err
+        scope, scope_err := parse_scope(parser)
+        if scope_err != nil do return nil, scope_err
         
         in_err := parse_keyword(parser, "in")
         if in_err != nil do return nil, in_err
@@ -313,7 +313,7 @@ parse_atomic_expr :: proc(parser: ^Parser) -> (out: ^ast.Expr, out_err: ^ParseEr
         end_err := parse_keyword(parser, "end")
         if end_err != nil do return nil, end_err
 
-        return ast.new_let_expr(decls, expr), nil
+        return ast.new_let_expr(scope, expr), nil
     }
     return nil, new_temp_err(parser, fmt.tprintf("Expected atomic expression, but could not parse any"))
 }

@@ -145,13 +145,13 @@ new_expr_field :: proc(label: string, expr: ^Expr) -> ^Expr_Field {
 
 Let_Expr :: struct {
     using base_expr: Expr,
-    locals: ^Decl,
+    scope: ^Scope,
     result: ^Expr,
 }
-new_let_expr :: proc(decls: ^Seq_Decl, expr: ^Expr) -> ^Let_Expr {
+new_let_expr :: proc(scope: ^Scope, expr: ^Expr) -> ^Let_Expr {
     let_expr := new(Let_Expr)
-    let_expr ^= Let_Expr { locals=decls, result=expr, base_node=decls.base_node }
-    let_expr.children = node_make_children(&let_expr.locals, &let_expr.result)
+    let_expr ^= Let_Expr { scope=scope, result=expr, base_node=scope.base_node }
+    let_expr.children = node_make_children(&let_expr.scope, &let_expr.result)
     connect(&let_expr.base_expr, let_expr)
     return let_expr
 }
