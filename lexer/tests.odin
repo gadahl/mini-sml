@@ -211,6 +211,13 @@ test_token_output :: proc(t: ^testing.T, loc: runtime.Source_Code_Location = #ca
         delete(tokens)
     }
 
+    // accounts for adding an "EOF" token at the end of every tokenized list
+    given_eof_token := pop(&tokens)
+    given_eof_token.line = 1
+    expected_eof_token := Token{.EOF, "", No_Value{}, 1}
+    testing.expect_value(t, given_eof_token, expected_eof_token, loc)
+
+
     testing.expect_value(t, len(tokens), len(expected), loc)
     
     for token, i in tokens {
