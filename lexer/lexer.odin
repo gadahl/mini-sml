@@ -62,9 +62,9 @@ is_alphanumeric :: proc(c: u8) -> bool {
 }
 
 
-tokenize :: proc(script: ^string) -> [dynamic]Token {
+tokenize :: proc(script: string) -> [dynamic]Token {
     lexer := Lexer{
-        str = script^, 
+        str = script, 
         done_i = 0, 
         curr_i = 0, 
         done_line = 1,
