@@ -31,20 +31,20 @@ compile :: proc(script: string) {
     tokens := lexer.tokenize(script)
     defer delete_tokens(tokens)
     
-    tree, err := parser.parse_program(tokens[:])
+    root, err := parser.parse_program(tokens[:])
     if err != nil {
         fmt.eprintln("parse error ---", err.message)
         return
     }
 
-    ast.walk_infix(&tree.base_decl)
-    ast.walk_desugar(&tree.base_decl)
+    ast.walk_infix(root)
+    ast.walk_desugar(root)
 
     fmt.println("-------- result in tree form --------")
-    ast.print_tree(tree.base_node)
+    ast.print_tree(root)
     fmt.println()
     fmt.println("-------- result in text form --------")
-    ast.print_node_code(tree.base_node)
+    ast.print_node_code(root)
     fmt.println()
 }
 

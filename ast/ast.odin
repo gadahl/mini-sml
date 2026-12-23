@@ -48,11 +48,15 @@ connect :: proc {
 
 Scope :: struct {
     using base_node: Node,
-    decls: [dynamic]^Decl
+    decls: [dynamic]^Decl,
+    env: ^Env, // maybe shouldn't be a pointer?
 }
 new_scope :: proc(decls: [dynamic]^Decl, base: Node) -> ^Scope {
+    env := new(Env)
+    env ^= Env { make(map[string]int), make(map[string]int), make(map[string]int), nil }
+    
     scope := new(Scope)
-    scope ^= Scope { decls=decls, base_node=base }
+    scope ^= Scope { decls=decls, env=env, base_node=base }
     scope.children = node_make_children()
     add_refs_from_node_slice(&scope.children, scope.decls[:])
     connect(&scope.base_node, scope)
