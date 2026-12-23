@@ -207,6 +207,7 @@ rewrite_tuple_type :: proc(tuple: ^Tuple_Type) -> ^Record_Type {
 */
 rewrite_fun :: proc(fun_decl: ^Fun_Decl) -> ^Val_Decl {
     num_args := len(fun_decl.arms[0].args)
+    if num_args == 1 do return rewrite_fun_1_arg(fun_decl)
 
     // ($1, $2)
     idents := make([dynamic]^Expr)
@@ -240,5 +241,30 @@ rewrite_fun :: proc(fun_decl: ^Fun_Decl) -> ^Val_Decl {
     // val rec f = _
     ident := new_ident_pattern(fun_decl.arms[0].name, Node{})
     val_decl := new_val_decl(true, ident, inner_expr, Node{})
+    return val_decl
+}
+
+
+/* 
+`fun f 1 = k
+    | f n = k'`
+-->
+`val rec f =
+    fn 1 => x
+     | n => y`
+*/
+rewrite_fun_1_arg :: proc(fun_decl: ^Fun_Decl) -> ^Val_Decl {
+
+    // fn 1 => k | n => k'
+    rules := make([dynamic]^Match_Rule)
+    for arm in fun_decl.arms {
+        rule := new_match_rule(arm.args[0], arm.expr)
+        append(&rules, rule)
+    }
+    fn_expr := new_fn_expr(new_match(rules))
+    
+    // val rec f = _
+    ident := new_ident_pattern(fun_decl.arms[0].name, Node{})
+    val_decl := new_val_decl(true, ident, fn_expr, fun_decl.base_node)
     return val_decl
 }
